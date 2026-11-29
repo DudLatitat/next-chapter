@@ -288,7 +288,11 @@ private fun APlusCard(state: AppState, vm: MainViewModel, onStart: () -> Unit, o
         val last = state.tests.lastOrNull()
         com.dudlatitat.nextchapter.ui.components.ListRow(
             "Practice exam · Quick 20 or drill",
-            subtitle = last?.let { t -> val pct = t.score * 100 / maxOf(1, t.total); "Last: ${t.score}/${t.total} ($pct%)" + if (pct >= 75) " · pass level ✓" else " · pass is ~75%" },
+            subtitle = listOfNotNull(
+                last?.let { t -> val pct = t.score * 100 / maxOf(1, t.total); "Last: ${t.score}/${t.total} ($pct%)" + if (pct >= 75) " · pass level ✓" else " · pass is ~75%" },
+                // Missed questions waiting for the weak-spot drill.
+                com.dudlatitat.nextchapter.data.PracticeExam.stillMissed(state, APlus.core(state)).size.takeIf { it > 0 }?.let { "$it to drill" },
+            ).joinToString(" · ").ifEmpty { null },
             leading = { com.dudlatitat.nextchapter.ui.components.IconBadge("试", Night.violet) }, onClick = onTest,
         )
         com.dudlatitat.nextchapter.ui.components.ListRow(

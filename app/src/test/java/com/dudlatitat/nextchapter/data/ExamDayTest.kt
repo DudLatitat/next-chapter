@@ -22,3 +22,12 @@ class ExamDayTest {
         assertNull(ExamDay.now(s, d))
     }
 }
+
+class AfterCallTest {
+    @org.junit.Test fun onlyRightAfterTheCall() {
+        org.junit.Assert.assertFalse("never during the call", NowPlan.afterCall(19 * 60 + 30))
+        org.junit.Assert.assertTrue(NowPlan.afterCall(20 * 60))
+        org.junit.Assert.assertTrue(NowPlan.afterCall(20 * 60 + 44))
+        org.junit.Assert.assertFalse(NowPlan.afterCall(20 * 60 + 45))
+    }
+}

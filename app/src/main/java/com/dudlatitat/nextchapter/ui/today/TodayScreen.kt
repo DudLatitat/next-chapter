@@ -117,6 +117,21 @@ fun TodayScreen(
         Header(state, vm, minute, onSettings, onOpenMove, onTrip = onStudy, onSearch = com.dudlatitat.nextchapter.ui.components.LocalAppNav.current.openSearch)
         if (state.tripModeOn()) TripModeCard(state, vm, onPhrasebook)
         if (!calm) ExamDayCard(state, vm, onWarmUp = onAPlus)
+        // Just after her call: a word you heard is freshest now. One tap to look it up and save it.
+        if (com.dudlatitat.nextchapter.data.NowPlan.afterCall(nowMin)) {
+            val openSearch = com.dudlatitat.nextchapter.ui.components.LocalAppNav.current.openSearch
+            GlassCard(onClick = openSearch) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    com.dudlatitat.nextchapter.ui.components.IconBadge("词", Night.rose, 40.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Heard a word on the call?", style = MaterialTheme.typography.titleSmall, color = Night.ink)
+                        Text("Type it in pinyin or English; save it with one tap", style = MaterialTheme.typography.bodySmall, color = Night.muted)
+                    }
+                    Text("›", style = MaterialTheme.typography.titleLarge, color = Night.muted)
+                }
+            }
+        }
         NowHero(
             kind, state, vm, startJob, onPray = { prayerOpen = true },
             onReview = { if (Srs.queue(state).isEmpty()) onRedo() else onStudy() }, onDrive = { onTool("drive") }, onAPlus = onAPlus,

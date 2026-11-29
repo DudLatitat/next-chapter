@@ -14,6 +14,11 @@ object NowPlan {
 
     const val CALL_START = 19 * 60
     const val CALL_END = 20 * 60
+    /** Right after her call, for this long, Today offers to look up a word you heard. */
+    const val CATCH_MINUTES = 45
+
+    /** Whether it's the few minutes right after the call (an offer, never a question during it). */
+    fun afterCall(now: Int): Boolean = now in CALL_END until CALL_END + CATCH_MINUTES
 
     /** The plain-numbers version, so every window can be tested. */
     fun kind(
