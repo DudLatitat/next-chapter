@@ -138,6 +138,8 @@ fun LearnScreen(
                 "dialogues" -> DialoguesScreen(vm, onBack = { tool = "dinner" }, onCalibrate = { calibrating = true })
                 "writing" -> WritingScreen(state, vm, onBack = { tool = null })
                 "drive" -> DriveScreen(vm, onBack = { tool = null })
+                "chars" -> CharactersScreen(state, vm, onBack = { tool = null }, onSpot = { tool = "spot" })
+                "spot" -> SpotScreen(state, vm, onBack = { tool = null })
                 "grammar" -> GrammarScreen(state, vm, onBack = { tool = null })
                 "stories" -> StoriesScreen(state, vm, onBack = { tool = null })
                 "build" -> BuildScreen(state, vm, onBack = { tool = null }, onCalibrate = { calibrating = true })
@@ -613,6 +615,12 @@ private fun Review(state: AppState, vm: MainViewModel, onClose: () -> Unit, onCa
         }
         Spacer(Modifier.height(14.dp))
         AnimatedVisibility(shown, enter = fadeIn()) {
+          Column {
+            // Your memory stories for the characters in this phrase, right where you check yourself.
+            val stories = card.hanzi.map { it.toString() }.distinct().mapNotNull { c -> state.charStories[c]?.let { c to it } }
+            if (stories.isNotEmpty()) GlassCard(Modifier.padding(bottom = 10.dp)) {
+                stories.forEach { (c, st) -> Text("$c  ·  $st", style = MaterialTheme.typography.bodyMedium, color = Night.ink.copy(alpha = 0.85f), modifier = Modifier.padding(vertical = 2.dp)) }
+            }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Grade.entries.forEach { g ->
                     val color = when (g) { Grade.AGAIN -> Night.rose; Grade.HARD -> Night.violet; Grade.GOOD -> Night.jade; Grade.EASY -> Night.sun }
@@ -633,6 +641,7 @@ private fun Review(state: AppState, vm: MainViewModel, onClose: () -> Unit, onCa
                     }
                 }
             }
+          }
         }
         if (!shown) Spacer(Modifier.height(64.dp))
         UndoChip(undo, onUndo = ::takeBack)

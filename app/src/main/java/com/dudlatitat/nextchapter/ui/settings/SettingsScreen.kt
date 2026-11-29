@@ -282,7 +282,7 @@ fun SettingsScreen(state: AppState, vm: MainViewModel, onBack: () -> Unit) {
                 LookSwitch("Glass effects", "Frosted, see-through cards. Off: plain solid cards.", lk.glass.value) { lk.glass.value = it; prefs.edit().putBoolean("look.glass", it).apply() }
                 LookSwitch("Calm motion", "No breathing glow, sparks or drifting lanterns.", lk.calm.value) { lk.calm.value = it; prefs.edit().putBoolean("look.calm", it).apply() }
             }
-            Text("Fonts: Nunito, Fraunces and JetBrains Mono, all under the SIL Open Font License.", style = MaterialTheme.typography.labelSmall, color = Night.muted, modifier = Modifier.padding(top = 8.dp))
+            Text("Fonts: Nunito, Fraunces and JetBrains Mono, all under the SIL Open Font License. Stroke order and character parts: Make Me a Hanzi / hanzi-writer-data, Arphic Public License.", style = MaterialTheme.typography.labelSmall, color = Night.muted, modifier = Modifier.padding(top = 8.dp))
         }
         if (section == "trip") {
         SectionLabel("Trip mode")

@@ -292,4 +292,10 @@ data class AppState(
     val celebrated: Long = 0,
     /** How many reviews make "today" (Settings → Learning & voice); the rest wait for "keep going". */
     val dailyReviews: Int = 10,
+    /** 汉字 Characters: your own memory story per character ("女 woman + 子 child = good"). */
+    val charStories: Map<String, String> = emptyMap(),
+    /** Characters you've marked learned on the character path, with the day. */
+    val charsLearned: Map<String, Long> = emptyMap(),
+    /** Look-alike mix-ups from Spot the character ("己|已" → times), so those pairs come back. */
+    val lookAlikeMisses: Map<String, Int> = emptyMap(),
 )

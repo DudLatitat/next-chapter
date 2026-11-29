@@ -147,6 +147,7 @@ fun TodayScreen(
                 Unit
             },
             onPrayer = { prayerOpen = true },
+            onChar = { onTool("chars") },
         )
     }
     val rest: @Composable () -> Unit = {

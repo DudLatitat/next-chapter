@@ -72,6 +72,8 @@ object PracticeTools {
                 t("drive", "开车", "Drive", "Hands-free practice for the car"),
                 t("stories", "故事", "Stories", "Short reads, tap any word"),
                 t("grammar", "语法", "Grammar", "Patterns in quick quizzes"),
+                t("chars", "汉字", "Characters", "One a day, taken apart, with your story"),
+                t("spot", "找字", "Spot it", "Pick the right character from look-alikes"),
                 t("writing", "写字", "Writing", "Write characters stroke by stroke"),
             ),
         ),

@@ -47,6 +47,7 @@ import com.dudlatitat.nextchapter.ui.theme.Night
 @Composable
 fun TodayThree(
     state: AppState, calm: Boolean, onItem: (DayPlan.Item) -> Unit, onPrayer: () -> Unit, quiet: Boolean = false,
+    onChar: () -> Unit = {},
     @Suppress("UNUSED_PARAMETER") onWeek: () -> Unit = {},
 ) {
     val day = com.dudlatitat.nextchapter.data.today()
@@ -86,6 +87,21 @@ fun TodayThree(
             Spacer(Modifier.width(14.dp))
             Text(if (prayed) "Prayed today ✓" else "Prayer for today", style = MaterialTheme.typography.bodyMedium, color = if (prayed) Night.jade else Night.muted, modifier = Modifier.weight(1f))
             if (!prayed) Text("🙏", style = MaterialTheme.typography.titleMedium)
+        }
+        // 汉字: one new character a day (quiet, like prayer; not one of the three).
+        val ch = com.dudlatitat.nextchapter.data.Characters.today(state, day)
+        val learned = com.dudlatitat.nextchapter.data.Characters.learnedToday(state, day)
+        if (ch != null || learned != null) Row(
+            Modifier.fillMaxWidth().heightIn(min = 52.dp).pressClick(onClick = onChar).padding(vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            com.dudlatitat.nextchapter.ui.components.IconBadge(ch ?: learned!!, if (ch == null) Night.jade else Night.sun, 44.dp, filled = ch == null)
+            Spacer(Modifier.width(14.dp))
+            Text(
+                if (ch != null) "Today's character" else "Character learned ✓",
+                style = MaterialTheme.typography.bodyMedium, color = if (ch == null) Night.jade else Night.muted, modifier = Modifier.weight(1f),
+            )
+            if (ch != null) Text("›", style = MaterialTheme.typography.titleLarge, color = Night.muted)
         }
     }
 }

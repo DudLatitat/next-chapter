@@ -9,3 +9,4 @@ app/src/main/assets/strokes.json
 app/src/main/assets/vosk-cn/
 app/src/main/assets/cedict.tsv
 __pycache__/
+app/src/main/assets/anatomy.json

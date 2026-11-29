@@ -173,6 +173,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun gradeAPlus(id: String, g: Grade) = store.edit { s -> com.dudlatitat.nextchapter.data.APlus.graded(s, id, g) }
     /** The exam date for the A+ core you're on (shared with its tile on Career path). */
     fun setAPlusExam(iso: String?) = store.edit { s -> com.dudlatitat.nextchapter.data.Career.withDate(s, if (com.dudlatitat.nextchapter.data.APlus.core(s) == 2) "aplus2" else "aplus1", iso) }
+    // ---- 汉字 Characters ----
+    fun setCharStory(c: String, text: String) = store.edit { s ->
+        val t = text.trim().take(200)
+        s.copy(charStories = if (t.isEmpty()) s.charStories - c else s.charStories + (c to t))
+    }
+    fun learnChar(c: String) = store.edit { s -> if (c in s.charsLearned) s else s.copy(charsLearned = s.charsLearned + (c to today())) }
+    fun unlearnChar(c: String) = store.edit { s -> s.copy(charsLearned = s.charsLearned - c) }
+    /** Spot the character: you picked [wrong] for [right]; that pair comes back more often. */
+    fun spotMiss(right: String, wrong: String) = store.edit { s ->
+        val k = com.dudlatitat.nextchapter.data.Characters.pairKey(right, wrong)
+        s.copy(lookAlikeMisses = s.lookAlikeMisses + (k to ((s.lookAlikeMisses[k] ?: 0) + 1)))
+    }
+    fun spotDone() = store.edit { s -> s.copy(played = s.played + ("spot" to today())) }
     fun setCertDate(id: String, iso: String?) = store.edit { com.dudlatitat.nextchapter.data.Career.withDate(it, id, iso) }
     fun setCertPassed(id: String, passed: Boolean) = store.edit { com.dudlatitat.nextchapter.data.Career.withPassed(it, id, passed) }
     fun setCertStudying(id: String, on: Boolean) = store.edit { com.dudlatitat.nextchapter.data.Career.withStudying(it, id, on) }

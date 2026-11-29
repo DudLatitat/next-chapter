@@ -39,6 +39,15 @@ jobs:
         run: |
           mkdir -p /tmp/hw && cd /tmp/hw && npm pack hanzi-writer-data@2.0.1 --silent && tar xzf hanzi-writer-data-*.tgz
           cd "$GITHUB_WORKSPACE" && python3 tools/make_strokes.py /tmp/hw/package
+      # Character anatomy (parts and what each part gives: meaning or sound) from Make Me a Hanzi's
+      # dictionary.txt, Arphic Public License. Pinned to one commit and checked by sha256, so a
+      # changed file fails the build instead of shipping.
+      - name: Character anatomy
+        run: |
+          mkdir -p /tmp/mmah
+          curl -fsSL --retry 3 -o /tmp/mmah/dictionary.txt https://raw.githubusercontent.com/skishore/makemeahanzi/bddc96d41bef78427ed0e034e9f7e31d71fd1b92/dictionary.txt
+          echo "744bb05d5b0742e9ee35c37791f94d56a173349b3367569e7ca11e510364d203  /tmp/mmah/dictionary.txt" | sha256sum -c -
+          python3 tools/make_anatomy.py /tmp/mmah/dictionary.txt
       # Offline English <-> Chinese dictionary for "How do I say…" (CC-CEDICT, CC BY-SA 4.0). It's
       # updated often, so it's refreshed monthly; if the site is down the build still ships, just
       # without the word list (the phrase finder works regardless).
