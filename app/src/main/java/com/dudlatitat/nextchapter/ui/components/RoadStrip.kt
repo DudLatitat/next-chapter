@@ -81,14 +81,20 @@ fun RoadStrip(state: AppState, modifier: Modifier = Modifier, rows: Boolean = tr
     val end = marks.last().day
     Column(modifier.fillMaxWidth()) {
         val past = remember(state, day) { Road.past(state, day) }
-        RoadLine(marks, day, end, Road.start(state, day), past)
-        if (past.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
-            Box(Modifier.size(8.dp).clip(CircleShape).background(Night.rose))
-            Spacer(Modifier.width(8.dp))
-            Text(
-                if (past.size == 1) "1 visit so far" else "${past.size} visits so far",
-                style = MaterialTheme.typography.labelMedium, color = Night.rose,
-            )
+        val wins = remember(state, day) { Road.passed(state, day) }
+        RoadLine(marks, day, end, Road.start(state, day), past, wins)
+        if (past.isNotEmpty() || wins.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
+            if (past.isNotEmpty()) {
+                Box(Modifier.size(8.dp).clip(CircleShape).background(Night.rose))
+                Spacer(Modifier.width(8.dp))
+                Text(if (past.size == 1) "1 visit so far" else "${past.size} visits so far", style = MaterialTheme.typography.labelMedium, color = Night.rose)
+            }
+            if (wins.isNotEmpty()) {
+                if (past.isNotEmpty()) Spacer(Modifier.width(16.dp))
+                Box(Modifier.size(8.dp).clip(CircleShape).background(Night.violet))
+                Spacer(Modifier.width(8.dp))
+                Text(if (wins.size == 1) "1 cert passed" else "${wins.size} certs passed", style = MaterialTheme.typography.labelMedium, color = Night.violet)
+            }
         }
         if (!rows) return@Column
         Spacer(Modifier.height(10.dp))
@@ -119,7 +125,7 @@ fun RoadStrip(state: AppState, modifier: Modifier = Modifier, rows: Boolean = tr
  * Year ticks mark the years.
  */
 @Composable
-private fun RoadLine(marks: List<Road.Mark>, day: Long, end: Long, start: Long, past: List<Long>) {
+private fun RoadLine(marks: List<Road.Mark>, day: Long, end: Long, start: Long, past: List<Long>, wins: List<Long> = emptyList()) {
     val n = Road.share(day, start, end)
     val ticks = remember(start, end, day) { Road.yearTicks(start, end).filter { kotlin.math.abs(it.second - n) > 0.1f } }
     BoxWithConstraints(Modifier.fillMaxWidth().height(58.dp)) {
@@ -154,6 +160,13 @@ private fun RoadLine(marks: List<Road.Mark>, day: Long, end: Long, start: Long, 
                 val x = l + Road.share(p, start, end) * (r - l)
                 drawCircle(Night.ground2, 5.5.dp.toPx(), Offset(x, y))
                 drawCircle(Night.rose, 4.dp.toPx(), Offset(x, y))
+            }
+            // Certs passed: a violet dot with a light core.
+            wins.forEach { p ->
+                val x = l + Road.share(p, start, end) * (r - l)
+                drawCircle(Night.ground2, 6.5.dp.toPx(), Offset(x, y))
+                drawCircle(Night.violet, 5.dp.toPx(), Offset(x, y))
+                drawCircle(Night.ink, 2.dp.toPx(), Offset(x, y))
             }
             // 成都: a warm halo.
             drawCircle(Brush.radialGradient(listOf(Night.sun.copy(alpha = 0.45f), Color.Transparent), center = Offset(r, y), radius = 18.dp.toPx()), 18.dp.toPx(), Offset(r, y))

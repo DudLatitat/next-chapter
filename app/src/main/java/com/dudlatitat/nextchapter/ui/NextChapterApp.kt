@@ -1,6 +1,7 @@
 package com.dudlatitat.nextchapter.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -109,6 +110,7 @@ fun NextChapterApp(vm: MainViewModel, openStudy: Boolean = false, onStudyOpened:
     var returnToday by rememberSaveable { mutableStateOf(false) }
     val backToToday: () -> Unit = { if (returnToday) { returnToday = false; tab = Tab.TODAY } }
     val wide = com.dudlatitat.nextchapter.ui.components.isWide()
+    val focusMode = androidx.compose.runtime.remember { mutableStateOf(false) }
     val pick: (Tab) -> Unit = { t ->
         returnToday = false
         if (tab == t) { tabStates.removeState("${t.name}-${resets[t] ?: 0}"); resets[t] = (resets[t] ?: 0) + 1 } else tab = t
@@ -147,6 +149,7 @@ fun NextChapterApp(vm: MainViewModel, openStudy: Boolean = false, onStudyOpened:
         com.dudlatitat.nextchapter.ui.components.LocalAppNav provides appNav,
         com.dudlatitat.nextchapter.ui.components.LocalLook provides look,
         com.dudlatitat.nextchapter.ui.components.LocalGlass provides look.glass.value,
+        com.dudlatitat.nextchapter.ui.components.LocalFocusMode provides focusMode,
         com.dudlatitat.nextchapter.ui.components.LocalReduceMotion provides (look.calm.value || systemCalm),
     ) {
     com.dudlatitat.nextchapter.ui.components.ProvidePlanNav(planNav) {
@@ -156,7 +159,7 @@ fun NextChapterApp(vm: MainViewModel, openStudy: Boolean = false, onStudyOpened:
             containerColor = Color.Transparent,
             bottomBar = {
                 // Unfolded, the tabs live in a rail on the left instead (a bar 840dp wide is a long reach).
-                if (!wide) NavigationBar(containerColor = Night.tabBar) {
+                if (!wide && !focusMode.value) NavigationBar(containerColor = Night.tabBar) {
                     Tab.entries.forEach { t ->
                         NavigationBarItem(
                             selected = tab == t, onClick = { pick(t) },
@@ -167,7 +170,7 @@ fun NextChapterApp(vm: MainViewModel, openStudy: Boolean = false, onStudyOpened:
             },
         ) { padding ->
             androidx.compose.foundation.layout.Row(Modifier.padding(padding)) {
-                if (wide) androidx.compose.material3.NavigationRail(
+                if (wide && !focusMode.value) androidx.compose.material3.NavigationRail(
                     containerColor = Night.tabBar,
                     header = { Spacer(Modifier.height(12.dp)) },
                 ) {
@@ -185,7 +188,8 @@ fun NextChapterApp(vm: MainViewModel, openStudy: Boolean = false, onStudyOpened:
                     }
                     Spacer(Modifier.weight(1f))
                 }
-            AnimatedContent(tab, Modifier.weight(1f), transitionSpec = { com.dudlatitat.nextchapter.ui.components.Motion.fadeThrough() }, label = "tab") { t ->
+            // While Search or Settings covers the tab, hide the tab from TalkBack and tests (it's still drawn underneath).
+            AnimatedContent(tab, Modifier.weight(1f).then(if (searching || settings) Modifier.clearAndSetSemantics { } else Modifier), transitionSpec = { com.dudlatitat.nextchapter.ui.components.Motion.fadeThrough() }, label = "tab") { t ->
                 tabStates.SaveableStateProvider("${t.name}-${resets[t] ?: 0}") {
                 when (t) {
                     Tab.TODAY -> TodayScreen(state, vm, onStudy = { startReview = true; returnToday = true; tab = Tab.LEARN }, onOpenMove = { tab = Tab.MOVE }, onSettings = { settings = true }, onRedo = { startRedo = true; returnToday = true; tab = Tab.LEARN }, onPhrasebook = { startTool = "phrasebook"; tab = Tab.LEARN }, onOpenLife = { tab = Tab.LIFE }, onAPlus = { startAPlus = true; returnToday = true; tab = Tab.LIFE }, onTool = { startTool = it; returnToday = true; tab = Tab.LEARN }, onLifePage = { startLife = it; tab = Tab.LIFE }, onOpenChinese = { tab = Tab.LEARN })

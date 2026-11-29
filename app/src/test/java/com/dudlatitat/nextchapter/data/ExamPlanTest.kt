@@ -33,3 +33,21 @@ class ExamPlanTest {
         assertTrue(p.line.startsWith("Every card seen"))
     }
 }
+
+class ForecastTest {
+    private val d = java.time.LocalDate.of(2026, 12, 1).toEpochDay()
+    @org.junit.Test fun seenByAndAverage() {
+        val seen = APlus.core1.take(20).map { Review(it.id, firstSeen = d - 2) }
+        val s = AppState(aplus = seen, aplusPerDay = 10)
+        val left = APlus.core1.size - 20
+        org.junit.Assert.assertEquals(d + (left + 9) / 10, ExamPlan.seenBy(s, d))
+        org.junit.Assert.assertNull(ExamPlan.testAverage(s))
+        val t = s.copy(tests = listOf(
+            TestResult(d, 14, 20, 900, mode = "quick", core = 1), TestResult(d, 16, 20, 900, mode = "quick", core = 1),
+            TestResult(d, 5, 10, 300, mode = "drill", core = 1),
+        ))
+        org.junit.Assert.assertEquals("drills don't count", 75, ExamPlan.testAverage(t))
+        org.junit.Assert.assertTrue(ExamPlan.forecast(t, d)!!.contains("tests avg 75% ✓"))
+        org.junit.Assert.assertNull("nothing before you start", ExamPlan.forecast(AppState(), d))
+    }
+}

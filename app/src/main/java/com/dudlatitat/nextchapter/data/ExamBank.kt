@@ -282,7 +282,7 @@ object ExamBank {
         s(1, 5, "t-swollen-battery-laptop", "A laptop's touchpad is pushed up and won't click. What is the most likely cause?",
             "A swollen battery under it", "A bad touchpad driver", "Malware", "A stuck key",
             "A swelling battery pushes up the touchpad or keyboard. Stop using it and replace the battery."),
-    )
+    ) + ExamBankMore.core1
 
     // ======================= Core 2 (220-1202) =======================
     // 1 Operating systems · 2 Security · 3 Software troubleshooting · 4 Operational procedures
@@ -555,7 +555,7 @@ object ExamBank {
         s(2, 4, "p-license", "Software is licensed for 25 users, but 40 people use it. What's the issue?",
             "License non-compliance", "A DRM failure", "An EULA update", "A change request",
             "Using more seats than licensed breaks the license agreement."),
-    )
+    ) + ExamBankMore.core2
 
     val all: List<Q> by lazy { core1 + core2 }
     fun of(core: Int): List<Q> = if (core == 2) core2 else core1

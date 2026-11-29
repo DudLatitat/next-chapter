@@ -104,10 +104,12 @@ fun DriveScreen(vm: MainViewModel, onBack: () -> Unit) {
     val context = LocalContext.current
     val s by DriveService.state.collectAsState()
     var gap by rememberSaveable { mutableIntStateOf(4) }
-    val askNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { DriveService.send(context, DriveService.ACTION_START, gap) }
+    // What to listen to: Chinese phrases or A+ cards (question, pause, answer).
+    var kind by rememberSaveable { mutableStateOf(DriveService.preferKind).also { DriveService.preferKind = "chinese" } }
+    val askNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { DriveService.send(context, DriveService.ACTION_START, gap, kind) }
     fun start() {
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) askNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
-        else DriveService.send(context, DriveService.ACTION_START, gap)
+        else DriveService.send(context, DriveService.ACTION_START, gap, kind)
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Header("Drive mode · 开车", "Hands-free, works with the screen off", onBack)
@@ -115,9 +117,28 @@ fun DriveScreen(vm: MainViewModel, onBack: () -> Unit) {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (!s.running) {
                     Text("🚗", fontSize = 56.sp)
-                    Text("You hear the English, say it in Chinese, then hear the native answer twice.", style = MaterialTheme.typography.bodyMedium, color = Night.ink, textAlign = TextAlign.Center)
-                    Spacer(Modifier.height(6.dp))
-                    Text("Uses today's reviews first, then recent phrases (up to 40, about 15 minutes). Music gets quieter while it talks. 10+ phrases count toward your streak.", style = MaterialTheme.typography.bodySmall, color = Night.muted, textAlign = TextAlign.Center)
+                    com.dudlatitat.nextchapter.ui.components.SegmentedChips(
+                        listOf("中文 Chinese" to Night.sun, "考 A+" to Night.violet), if (kind == "aplus") 1 else 0, { kind = if (it == 1) "aplus" else "chinese" },
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    if (kind == "aplus") {
+                        Text("You hear an A+ question, answer out loud, then hear the answer.", style = MaterialTheme.typography.bodyMedium, color = Night.ink, textAlign = TextAlign.Center)
+                        Spacer(Modifier.height(6.dp))
+                        Text("Today's due cards first, then ones you've met (up to 30). Counts as A+ study time.", style = MaterialTheme.typography.bodySmall, color = Night.muted, textAlign = TextAlign.Center)
+                    } else {
+                        Text("You hear the English, say it in Chinese, then hear the native answer twice.", style = MaterialTheme.typography.bodyMedium, color = Night.ink, textAlign = TextAlign.Center)
+                        Spacer(Modifier.height(6.dp))
+                        Text("Uses today's reviews first, then recent phrases (up to 40, about 15 minutes). Music gets quieter while it talks. 10+ phrases count toward your streak.", style = MaterialTheme.typography.bodySmall, color = Night.muted, textAlign = TextAlign.Center)
+                    }
+                } else if (s.kind == "aplus") {
+                    Text("${s.index + 1} of ${s.total} · A+", style = MaterialTheme.typography.labelMedium, color = Night.muted)
+                    s.aplus?.let { q ->
+                        Text(q.q, style = MaterialTheme.typography.headlineSmall, color = Night.ink, textAlign = TextAlign.Center)
+                        Spacer(Modifier.height(10.dp))
+                        if (s.phase == "answer") Text(q.a, style = MaterialTheme.typography.titleMedium, color = Night.violet, textAlign = TextAlign.Center)
+                        else Text(if (s.phase == "think") "Your turn: answer out loud…" else "Listen…", style = MaterialTheme.typography.titleMedium, color = Night.sun)
+                    }
+                    if (s.paused) Pill("Paused", Night.sun)
                 } else {
                     Text("${s.index + 1} of ${s.total}", style = MaterialTheme.typography.labelMedium, color = Night.muted)
                     val c = s.card

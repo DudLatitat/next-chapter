@@ -32,6 +32,7 @@ import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -116,7 +117,7 @@ private fun MoveHome(state: AppState, vm: MainViewModel, pageState: androidx.com
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 MoveTool("机", "Flights", "机票", Night.rose, Modifier.weight(1f)) { page = "flights" }
                 MoveTool("钱", "Money", "人民币", Night.jade, Modifier.weight(1f)) { page = "money" }
-                MoveTool("包", "Packing", "${state.packing.count { it.done }}/${state.packing.size}", Night.sun, Modifier.weight(1f)) { page = "packing" }
+                MoveTool("包", "Packing", state.packing.count { it.done }.let { d -> if (d == 0) "${state.packing.size} to pack" else "$d/${state.packing.size}" }, Night.sun, Modifier.weight(1f)) { page = "packing" }
             }
         }
 
@@ -156,7 +157,7 @@ private fun MoveHome(state: AppState, vm: MainViewModel, pageState: androidx.com
                     com.dudlatitat.nextchapter.ui.components.ListRow(
                         t.title, subtitle = "Next step · " + (com.dudlatitat.nextchapter.data.Paperwork.label(t, state.moveDate) ?: ""), divider = false,
                         leading = { com.dudlatitat.nextchapter.ui.components.IconBadge("证", Night.violet) },
-                        trailing = { com.dudlatitat.nextchapter.ui.components.GoChip("Done", Night.jade) { vm.toggleTask(t) } },
+                        trailing = { TextButton(onClick = { vm.toggleTask(t) }) { Text("Mark done", color = Night.jade) } },
                     )
                 }
             }
@@ -166,7 +167,8 @@ private fun MoveHome(state: AppState, vm: MainViewModel, pageState: androidx.com
         val done = state.tasks.count { it.done }
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                SectionLabel("Checklist · $done/${state.tasks.size}", Modifier.weight(1f))
+                // No zeros before you start: "18 steps", then "3/18".
+                SectionLabel(if (done == 0) "Checklist · ${state.tasks.size} steps" else "Checklist · $done/${state.tasks.size}", Modifier.weight(1f))
                 TextButton(onClick = { addingTask = true }) {
                     Icon(Icons.Rounded.Add, null, tint = Night.sun); Spacer(Modifier.width(4.dp)); Text("Add step", color = Night.sun)
                 }
@@ -181,7 +183,6 @@ private fun MoveHome(state: AppState, vm: MainViewModel, pageState: androidx.com
                 }
             }
         }
-        item { Text("Long-press a step to remove it.", style = MaterialTheme.typography.bodySmall, color = Night.muted, modifier = Modifier.padding(4.dp)) }
     }
 
     picking?.let { field ->
@@ -305,7 +306,7 @@ private fun TaskGroupCard(group: String, tasks: List<MoveTask>, vm: MainViewMode
     val next = tasks.firstOrNull { !it.done }
     // Closed: the group's count and its next step. Tap to see every step.
     com.dudlatitat.nextchapter.ui.components.Collapsible(
-        "move.group.$group", "$group · $done/${tasks.size}", modifier,
+        "move.group.$group", if (done == 0) "$group · ${tasks.size} steps" else "$group · $done/${tasks.size}", modifier,
         summary = next?.let { "Next: ${it.title}" } ?: "All done ✓",
     ) {
         Bar(done.toFloat() / tasks.size, Night.sun)
@@ -332,6 +333,11 @@ private fun TaskGroupCard(group: String, tasks: List<MoveTask>, vm: MainViewMode
                     if (task.id in com.dudlatitat.nextchapter.data.Career.linkedTasks) {
                         Text("Linked to the Life tab", style = MaterialTheme.typography.labelSmall, color = Night.violet)
                     }
+                }
+                Spacer(Modifier.weight(1f))
+                // A visible way to remove a step (long-press still works too).
+                androidx.compose.material3.IconButton(onClick = { onDelete(task) }) {
+                    Icon(Icons.Rounded.Close, "Remove ${task.title}", tint = Night.muted.copy(alpha = 0.6f))
                 }
             }
         }
@@ -367,7 +373,7 @@ private fun Countdown(state: AppState, onTrip: () -> Unit, onMove: () -> Unit) {
                     Spacer(Modifier.width(10.dp))
                     Text("to 成都 ✈", style = MaterialTheme.typography.titleMedium, color = Night.ink, modifier = Modifier.padding(bottom = 6.dp))
                 }
-                prettyDate(state.nextTripDate())?.let { Text("Next trip · $it", style = MaterialTheme.typography.bodySmall, color = Night.muted) }
+                prettyDate(state.nextTripDate())?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Night.muted) }
             } else {
                 Text("Set your next trip ✈", style = MaterialTheme.typography.titleLarge, color = Night.rose)
             }
@@ -379,7 +385,8 @@ private fun Countdown(state: AppState, onTrip: () -> Unit, onMove: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Today", style = MaterialTheme.typography.labelMedium, color = Night.muted, modifier = Modifier.weight(1f))
             Text(
-                if (move != null) "搬家 ${friendlySpan(move)}" else "Set the move date",
+                // The span is already in the status line; here, the date itself.
+                if (move != null) "搬家 · ${prettyDate(state.moveDate)}" else "Set the move date",
                 style = MaterialTheme.typography.labelLarge, color = Night.sun,
                 modifier = Modifier.pressClick(onClick = onMove).padding(vertical = 6.dp),
             )

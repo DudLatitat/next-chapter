@@ -59,7 +59,8 @@ fun TodayThree(
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(if (plan.finished) "今天完成了" else "今日三件", style = MaterialTheme.typography.titleLarge, color = titleColor)
                     Spacer(Modifier.width(8.dp))
-                    Text("${plan.doneCount}/${plan.items.size}", style = MaterialTheme.typography.titleMedium, color = Night.muted)
+                    // No "0/3" before anything's started.
+                    if (plan.doneCount > 0) Text("${plan.doneCount}/${plan.items.size}", style = MaterialTheme.typography.titleMedium, color = Night.muted)
                 }
                 val sub = when {
                     plan.finished -> "Done for today. Anything more is a bonus."

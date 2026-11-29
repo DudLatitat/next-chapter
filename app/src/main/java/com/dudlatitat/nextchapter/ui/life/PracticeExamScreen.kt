@@ -160,6 +160,7 @@ private fun ExamStart(state: AppState, core: Int, onBack: () -> Unit, onPick: (P
 
 @Composable
 private fun ExamRun(state: AppState, vm: MainViewModel, core: Int, mode: PracticeExam.Mode, onExit: () -> Unit, onDrill: () -> Unit) {
+    com.dudlatitat.nextchapter.ui.components.FocusMode()
     val items = remember { if (mode == PracticeExam.Mode.QUICK) PracticeExam.quick(core) else PracticeExam.drill(state, core) }
     val answers = remember { mutableStateMapOf<String, List<Int>>() }
     val flagged = remember { mutableStateMapOf<String, Boolean>() }

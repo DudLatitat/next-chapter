@@ -75,8 +75,12 @@ object Road {
     fun past(s: AppState, day: Long = today()): List<Long> =
         s.trips.mapNotNull { parse(it.depart) }.filter { it < day }.distinct().sorted()
 
-    /** Where the drawn road starts: your first trip, or today when there's none yet. */
-    fun start(s: AppState, day: Long = today()): Long = past(s, day).firstOrNull() ?: day
+    /** Certs you've passed, on their exam dates (only dated ones, up to today), oldest first. */
+    fun passed(s: AppState, day: Long = today()): List<Long> =
+        Career.certs(s).filter { it.status == "passed" }.mapNotNull { parse(Career.dateOf(s, it)) }.filter { it <= day }.sorted()
+
+    /** Where the drawn road starts: your first trip or passed cert, or today when there's none yet. */
+    fun start(s: AppState, day: Long = today()): Long = (past(s, day) + passed(s, day)).minOrNull() ?: day
 
     /** A day's share of the road from [start] to [end], 0–1. */
     fun share(x: Long, start: Long, end: Long): Float = if (end <= start) 1f else ((x - start).toFloat() / (end - start)).coerceIn(0f, 1f)

@@ -400,6 +400,8 @@ private enum class Direction { READ, SAY, LISTEN }
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun Review(state: AppState, vm: MainViewModel, onClose: () -> Unit, onCalibrate: () -> Unit, practice: Boolean = false) {
+    // A session gets the whole screen: no tab bar to tap by accident.
+    com.dudlatitat.nextchapter.ui.components.FocusMode()
     BackHandler(onBack = onClose)
     val payBefore = com.dudlatitat.nextchapter.ui.components.rememberBefore(vm)
     // The queue as it was when the session started; misses go back to the end. Practice mode
@@ -417,6 +419,8 @@ private fun Review(state: AppState, vm: MainViewModel, onClose: () -> Unit, onCa
     fun gradeCard(card: Card, g: Grade) { if (!practice) vm.grade(card, g) }
     val total = rememberSaveable { queue.size.coerceAtLeast(1) }
     var done by rememberSaveable { mutableIntStateOf(0) }
+    // Today's reviews before this session, so the bar continues from Today's "4/10" instead of restarting at 0.
+    val before = rememberSaveable { if (practice) 0 else (state.days[today()]?.reviews ?: 0) }
     var shown by rememberSaveable { mutableStateOf(false) }
     var direction by rememberSaveable { mutableStateOf(Direction.READ) }
     var speaking by remember { mutableStateOf(false) }
@@ -459,9 +463,9 @@ private fun Review(state: AppState, vm: MainViewModel, onClose: () -> Unit, onCa
     Column(Modifier.fillMaxSize().readable().padding(horizontal = com.dudlatitat.nextchapter.ui.components.screenGutter(), vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, "Close", tint = Night.ink) }
-            Bar(done.toFloat() / total, Night.jade, Modifier.weight(1f))
+            Bar((before + done).toFloat() / (before + total), Night.jade, Modifier.weight(1f))
             Spacer(Modifier.width(12.dp))
-            Text("${queue.size} left", style = MaterialTheme.typography.labelLarge, color = Night.muted)
+            Text(if (before > 0) "${before + done} of ${before + total}" else "${queue.size} left", style = com.dudlatitat.nextchapter.ui.theme.MonoStyle, color = Night.muted)
         }
         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             DirChip("Read 读", direction == Direction.READ) { direction = Direction.READ; shown = false }
@@ -533,7 +537,7 @@ private fun Review(state: AppState, vm: MainViewModel, onClose: () -> Unit, onCa
                     val color = when {
                         picked == null -> Night.ink
                         right -> Night.jade
-                        option == picked -> Night.coral
+                        option == picked -> Night.rose
                         else -> Night.muted
                     }
                     Button(
@@ -611,7 +615,7 @@ private fun Review(state: AppState, vm: MainViewModel, onClose: () -> Unit, onCa
         AnimatedVisibility(shown, enter = fadeIn()) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Grade.entries.forEach { g ->
-                    val color = when (g) { Grade.AGAIN -> Night.coral; Grade.HARD -> Night.violet; Grade.GOOD -> Night.jade; Grade.EASY -> Night.sun }
+                    val color = when (g) { Grade.AGAIN -> Night.rose; Grade.HARD -> Night.violet; Grade.GOOD -> Night.jade; Grade.EASY -> Night.sun }
                     val next = Srs.grade(card, g)
                     Button(
                         onClick = {

@@ -48,3 +48,14 @@ class RoadPastTest {
         org.junit.Assert.assertEquals(listOf(Road.Kind.TRIP, Road.Kind.MOVE), Road.marks(s, today).map { it.kind })
     }
 }
+
+class RoadWinsTest {
+    @org.junit.Test fun passedCertsJoinTheRoad() {
+        val today = java.time.LocalDate.parse("2027-03-01").toEpochDay()
+        var s = AppState(moveDate = "2029-06-01")
+        s = Career.withPassed(Career.withDate(s, "aplus1", "2027-01-16"), "aplus1", true)
+        org.junit.Assert.assertEquals(listOf(java.time.LocalDate.parse("2027-01-16").toEpochDay()), Road.passed(s, today))
+        org.junit.Assert.assertEquals("the road starts at the win", java.time.LocalDate.parse("2027-01-16").toEpochDay(), Road.start(s, today))
+        org.junit.Assert.assertTrue("not an upcoming mark", Road.marks(s, today).none { it.kind == Road.Kind.EXAM && it.label.startsWith("A+ Core 1") })
+    }
+}

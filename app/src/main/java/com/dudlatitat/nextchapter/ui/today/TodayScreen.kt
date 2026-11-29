@@ -116,6 +116,7 @@ fun TodayScreen(
     val top: @Composable () -> Unit = {
         Header(state, vm, minute, onSettings, onOpenMove, onTrip = onStudy, onSearch = com.dudlatitat.nextchapter.ui.components.LocalAppNav.current.openSearch)
         if (state.tripModeOn()) TripModeCard(state, vm, onPhrasebook)
+        if (!calm) ExamDayCard(state, vm, onWarmUp = onAPlus)
         NowHero(
             kind, state, vm, startJob, onPray = { prayerOpen = true },
             onReview = { if (Srs.queue(state).isEmpty()) onRedo() else onStudy() }, onDrive = { onTool("drive") }, onAPlus = onAPlus,
@@ -300,7 +301,7 @@ private fun Header(state: AppState, vm: MainViewModel, @Suppress("UNUSED_PARAMET
             // Every chip in the same 48dp slot, so they line up in neat rows.
             if (T.open(state, today())) {
                 val said = T.saidToday(state, today())
-                com.dudlatitat.nextchapter.ui.components.ChipSlot { Pill(if (said >= T.GOAL) "✈️ trip phrases ✓" else "✈️ trip phrases $said/${T.GOAL}", Night.rose, onClick = onTrip) }
+                com.dudlatitat.nextchapter.ui.components.ChipSlot { Pill(if (said >= T.GOAL) "✈️ trip phrases ✓" else if (said == 0) "✈️ ${T.GOAL} trip phrases" else "✈️ trip phrases $said/${T.GOAL}", Night.rose, onClick = onTrip) }
             }
             if (atWork) {
                 com.dudlatitat.nextchapter.ui.components.ChipSlot { Pill("💼 till ~${com.dudlatitat.nextchapter.ui.life.clockLabel(P.workEnd(state.arrivals, today()) ?: nowMin)}", Night.violet) }

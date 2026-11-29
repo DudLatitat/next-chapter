@@ -47,8 +47,12 @@ data class DriveState(
     val index: Int = 0,
     val total: Int = 0,
     val card: Card? = null,
-    /** "english", "think", "chinese" or "repeat". */
+    /** "english", "think", "chinese" or "repeat" (A+: "question", "think", "answer"). */
     val phase: String = "",
+    /** The A+ card being read in A+ mode. */
+    val aplus: com.dudlatitat.nextchapter.data.APlus.Q? = null,
+    /** "chinese" or "aplus". */
+    val kind: String = "chinese",
 )
 
 /**
@@ -72,7 +76,7 @@ class DriveService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_START -> start(intent.getIntExtra(EXTRA_GAP, 4))
+            ACTION_START -> start(intent.getIntExtra(EXTRA_GAP, 4), intent.getStringExtra(EXTRA_KIND) ?: "chinese")
             ACTION_PAUSE -> { _state.value = _state.value.copy(paused = !_state.value.paused); if (_state.value.paused) { tts?.stop(); player?.pause() }; notifyUpdate() }
             ACTION_NEXT -> { skip = true; tts?.stop(); try { player?.stop() } catch (_: Exception) {} }
             ACTION_STOP -> stopAll()
@@ -83,16 +87,25 @@ class DriveService : Service() {
     @Volatile private var skip = false
     private var gapSeconds = 4
 
-    private fun start(gap: Int) {
+    private var kind = "chinese"
+    private var aplusCards: List<com.dudlatitat.nextchapter.data.APlus.Q> = emptyList()
+
+    private fun start(gap: Int, kind: String = "chinese") {
         gapSeconds = gap.coerceIn(2, 8)
         if (loop?.isActive == true) return
+        this.kind = kind
         val state = Store.get(this).state.value
+        // A+: today's due cards first, then ones you've already met, for the commute (up to 30).
+        val A = com.dudlatitat.nextchapter.data.APlus
+        val seen = state.aplus.filter { it.firstSeen != null }.map { it.id }.toSet()
+        aplusCards = (A.queue(state).filter { it.id in seen } + A.deck(state).filter { it.id in seen }.shuffled()).distinct().take(30)
+            .ifEmpty { A.deck(state).take(15) }
         val queue = Srs.queue(state)
         val recent = state.cards.filter { !it.isNew && it !in queue }.sortedByDescending { it.last ?: 0 }.take(40).shuffled()
         cards = (queue + recent).take(40)
         if (cards.isEmpty()) cards = state.cards.take(20)
         startedAt = System.currentTimeMillis(); played = 0
-        _state.value = DriveState(running = true, total = cards.size)
+        _state.value = DriveState(running = true, total = if (kind == "aplus") aplusCards.size else cards.size, kind = kind)
         startForegroundCompat()
         tts = TextToSpeech(this) { ttsReady = it == TextToSpeech.SUCCESS }
         val am = getSystemService(AudioManager::class.java)
@@ -105,6 +118,23 @@ class DriveService : Service() {
     private suspend fun run() {
         var waited = 0
         while (!ttsReady && waited < 50) { delay(100); waited++ }
+        if (kind == "aplus") {
+            // Question, a longer pause to answer out loud, then the answer.
+            for ((i, q) in aplusCards.withIndex()) {
+                if (!scope.isActive) return
+                skip = false
+                _state.value = _state.value.copy(index = i, aplus = q, phase = "question"); notifyUpdate()
+                step { speak(q.q, Locale.US, 1.0f) }
+                _state.value = _state.value.copy(phase = "think"); notifyUpdate()
+                step { delay(gapSeconds * 2000L) }
+                _state.value = _state.value.copy(phase = "answer"); notifyUpdate()
+                step { speak(q.a, Locale.US, 0.95f) }
+                step { delay(1800) }
+                played++
+            }
+            stopAll()
+            return
+        }
         for ((i, card) in cards.withIndex()) {
             if (!scope.isActive) return
             skip = false
@@ -178,7 +208,11 @@ class DriveService : Service() {
         val minutes = ((System.currentTimeMillis() - startedAt) / 60000).toInt()
         if (startedAt > 0) {
             val seconds = ((System.currentTimeMillis() - startedAt) / 1000).toInt().coerceAtMost(4 * 3600)
-            Store.get(this).edit { s ->
+            if (kind == "aplus") {
+                // A+ listening counts as A+ study time (not Chinese practice).
+                val mins = (seconds / 60).coerceAtLeast(if (played > 0) 1 else 0)
+                if (mins > 0) Store.get(this).edit { s -> s.copy(study = com.dudlatitat.nextchapter.data.Study.add(s.study, com.dudlatitat.nextchapter.data.StudySession(today(), "A+", mins))) }
+            } else Store.get(this).edit { s ->
                 val d = today()
                 val log = s.days[d] ?: DayLog()
                 s.copy(
@@ -226,7 +260,7 @@ class DriveService : Service() {
         return NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_launcher_monochrome)
             .setContentTitle("🚗 Drive mode · ${s.index + 1} of ${s.total}")
-            .setContentText(s.card?.let { if (s.phase == "english" || s.phase == "think") it.english else "${it.hanzi}  ${it.pinyin}" } ?: "Starting…")
+            .setContentText(s.aplus?.let { if (s.phase == "answer") it.a else it.q } ?: s.card?.let { if (s.phase == "english" || s.phase == "think") it.english else "${it.hanzi}  ${it.pinyin}" } ?: "Starting…")
             .setOngoing(true)
             .setSilent(true)
             .setContentIntent(open)
@@ -244,12 +278,15 @@ class DriveService : Service() {
         const val ACTION_NEXT = "next"
         const val ACTION_STOP = "stop"
         const val EXTRA_GAP = "gap"
+        const val EXTRA_KIND = "kind"
+        /** Which kind the Drive screen should start on (Life's A+ link sets "aplus"). */
+        @Volatile var preferKind = "chinese"
 
         private val _state = MutableStateFlow(DriveState())
         val state: StateFlow<DriveState> = _state
 
-        fun send(context: Context, action: String, gap: Int = 4) {
-            val i = Intent(context, DriveService::class.java).setAction(action).putExtra(EXTRA_GAP, gap)
+        fun send(context: Context, action: String, gap: Int = 4, kind: String = "chinese") {
+            val i = Intent(context, DriveService::class.java).setAction(action).putExtra(EXTRA_GAP, gap).putExtra(EXTRA_KIND, kind)
             if (action == ACTION_START) ContextCompat.startForegroundService(context, i) else context.startService(i)
         }
     }

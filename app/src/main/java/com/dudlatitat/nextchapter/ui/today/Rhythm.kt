@@ -78,10 +78,8 @@ fun TonightJob(state: AppState, vm: MainViewModel, onStart: (RoutineDay) -> Unit
             if (job.kind == "chinese") TextButton(onClick = { saving = true }) { Text("✍ Save a sentence ${Routine.text("{her}", her)} taught you", color = Night.sun) }
             Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Button(
-                    onClick = { vm.checkIn(CheckIn.DONE); changing = false },
-                    colors = ButtonDefaults.buttonColors(containerColor = Night.jade, contentColor = Night.ground2),
-                ) { Text("Done ✓") }
+                // Start is this card's one filled button; Done is outlined.
+                OutlinedButton(onClick = { vm.checkIn(CheckIn.DONE); changing = false }) { Text("Done ✓", color = Night.jade) }
                 OutlinedButton(onClick = { vm.checkIn(CheckIn.MINIMUM); changing = false }) { Text("Did the minimum", color = Night.sun) }
             }
             TextButton(onClick = { vm.checkIn(CheckIn.SKIPPED); changing = false }) { Text("Not tonight", color = Night.muted) }
@@ -198,15 +196,16 @@ fun SundayReview(state: AppState, vm: MainViewModel, onOpenRoutine: () -> Unit =
         Text("Your week · 这周", style = MaterialTheme.typography.titleLarge, color = Night.ink)
         Text("Sunday review", style = MaterialTheme.typography.labelMedium, color = Night.muted)
         Spacer(Modifier.height(12.dp))
+        // Weekly counts, not "x/7" (nothing is framed as missing); a dash until something happens.
+        fun n(v: Int) = if (v == 0) "–" else "$v"
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            WeekStat("${chinese.daysPracticed}/7", "Chinese days", Night.jade)
-            WeekStat("${life.prayed}/7", "prayed", Night.violet)
-            WeekStat("${life.earlyStarts}/7", "early starts", Night.sun)
-            WeekStat(if (life.jobsChecked == 0) "–" else "${life.jobsWon}/7", "evening jobs", Night.rose)
+            WeekStat(n(chinese.daysPracticed), "Chinese days", Night.jade)
+            WeekStat(n(life.prayed), "prayer days", Night.violet)
+            WeekStat(n(life.earlyStarts), "early starts", Night.sun)
+            WeekStat(n(life.jobsWon), "evening jobs", Night.rose)
         }
         Spacer(Modifier.height(12.dp))
         com.dudlatitat.nextchapter.ui.life.WeekDots(state)
-        RoutineQuestions(state, vm, key, onOpenRoutine)
         val studied = com.dudlatitat.nextchapter.data.Study.week(state, start)
         if (studied.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
@@ -216,50 +215,37 @@ fun SundayReview(state: AppState, vm: MainViewModel, onOpenRoutine: () -> Unit =
                 style = MaterialTheme.typography.bodySmall, color = Night.ink,
             )
         }
+        // The writing is folded: one tap opens all three questions, one Save keeps them.
+        val review = state.routineReviews[key]
+        var worked by remember(key) { mutableStateOf(review?.worked ?: "") }
+        var change by remember(key) { mutableStateOf(review?.change ?: "") }
         Spacer(Modifier.height(12.dp))
-        if (saved != null && !editing) {
-            Text("“$saved”", style = MaterialTheme.typography.bodyLarge, color = Night.ink)
-            TextButton(onClick = { editing = true }) { Text("Edit", color = Night.muted) }
+        if (!editing) {
+            if (saved != null) Text("“$saved”", style = MaterialTheme.typography.bodyLarge, color = Night.ink)
+            review?.worked?.takeIf { it.isNotBlank() }?.let { Text("✓ Worked: $it", style = MaterialTheme.typography.bodyMedium, color = Night.ink) }
+            review?.change?.takeIf { it.isNotBlank() }?.let { Text("↻ Change: $it", style = MaterialTheme.typography.bodyMedium, color = Night.ink) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = { editing = true }) {
+                    Text(if (saved == null && review == null) "✍ Look back on the week" else "Edit", color = if (saved == null && review == null) Night.sun else Night.muted)
+                }
+                TextButton(onClick = onOpenRoutine) { Text("Edit the schedule →", color = Night.muted) }
+            }
         } else {
-            OutlinedTextField(
-                note, { note = it.take(140) }, modifier = Modifier.fillMaxWidth(),
-                label = { Text("One line about this week") },
-            )
-            Spacer(Modifier.height(6.dp))
-            Button(
-                onClick = { vm.setWeekNote(key, note); editing = false },
-                enabled = note.isNotBlank(),
-                colors = ButtonDefaults.buttonColors(containerColor = Night.sun, contentColor = MaterialTheme.colorScheme.onPrimary),
-            ) { Text("Save") }
-        }
-    }
-}
-
-/** The routine's Sunday questions: what worked, what to change. Then the schedule is one tap away. */
-@Composable
-private fun RoutineQuestions(state: AppState, vm: MainViewModel, key: String, onOpenRoutine: () -> Unit) {
-    val saved = state.routineReviews[key]
-    var worked by remember(key) { mutableStateOf(saved?.worked ?: "") }
-    var change by remember(key) { mutableStateOf(saved?.change ?: "") }
-    var editing by remember(key) { mutableStateOf(saved == null) }
-    Spacer(Modifier.height(12.dp))
-    if (!editing && saved != null) {
-        if (saved.worked.isNotBlank()) Text("✓ Worked: ${saved.worked}", style = MaterialTheme.typography.bodyMedium, color = Night.ink)
-        if (saved.change.isNotBlank()) Text("↻ Change: ${saved.change}", style = MaterialTheme.typography.bodyMedium, color = Night.ink)
-        Row {
-            TextButton(onClick = { editing = true }) { Text("Edit", color = Night.muted) }
-            TextButton(onClick = onOpenRoutine) { Text("Edit the schedule →", color = Night.sun) }
-        }
-    } else {
-        OutlinedTextField(worked, { worked = it.take(120) }, modifier = Modifier.fillMaxWidth(), label = { Text("What worked this week?") })
-        OutlinedTextField(change, { change = it.take(120) }, modifier = Modifier.fillMaxWidth(), label = { Text("What would you change?") })
-        Spacer(Modifier.height(6.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(
-                onClick = { vm.setRoutineReview(key, com.dudlatitat.nextchapter.data.RoutineReview(worked.trim(), change.trim())); editing = false },
-                enabled = worked.isNotBlank() || change.isNotBlank(),
-            ) { Text("Save", color = Night.sun) }
-            TextButton(onClick = onOpenRoutine) { Text("Edit the schedule →", color = Night.sun) }
+            OutlinedTextField(note, { note = it.take(140) }, modifier = Modifier.fillMaxWidth(), label = { Text("One line about this week") })
+            OutlinedTextField(worked, { worked = it.take(120) }, modifier = Modifier.fillMaxWidth(), label = { Text("What worked?") })
+            OutlinedTextField(change, { change = it.take(120) }, modifier = Modifier.fillMaxWidth(), label = { Text("What would you change?") })
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedButton(
+                    onClick = {
+                        if (note.isNotBlank()) vm.setWeekNote(key, note.trim())
+                        if (worked.isNotBlank() || change.isNotBlank()) vm.setRoutineReview(key, com.dudlatitat.nextchapter.data.RoutineReview(worked.trim(), change.trim()))
+                        editing = false
+                    },
+                    enabled = note.isNotBlank() || worked.isNotBlank() || change.isNotBlank(),
+                ) { Text("Save", color = Night.sun) }
+                TextButton(onClick = { editing = false }) { Text("Not now", color = Night.muted) }
+            }
         }
     }
 }

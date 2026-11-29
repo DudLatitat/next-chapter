@@ -268,11 +268,22 @@ private fun APlusCard(state: AppState, vm: MainViewModel, onStart: () -> Unit, o
                 days == 0L -> "Exam day. You've got this 💪"
                 else -> "Exam in ${friendlySpan(days)}"
             },
-            subtitle = plan?.line ?: if (days == null) "A date turns this into a plan" else null,
+            // The plan's line, then the forecast (when you'll have seen every card, your test average).
+            subtitle = listOfNotNull(plan?.line ?: if (days == null) "A date turns this into a plan" else null, com.dudlatitat.nextchapter.data.ExamPlan.forecast(state)).joinToString("\n").ifEmpty { null },
             titleColor = if (days != null && days in 0..14) Night.coral else Night.ink,
             leading = { com.dudlatitat.nextchapter.ui.components.IconBadge("日", Night.sun) }, onClick = onPickExam,
             // On exam day or after: the one place to say you passed (it also lives on Career path).
             trailing = if (days != null && days <= 0) ({ com.dudlatitat.nextchapter.ui.components.GoChip("I passed 🎉", Night.jade, onPassed) }) else null,
+        )
+        // A+ by ear on the commute: Drive mode in A+ (it lives with the Chinese tools).
+        val planNav = com.dudlatitat.nextchapter.ui.components.LocalPlanNav.current
+        com.dudlatitat.nextchapter.ui.components.ListRow(
+            "Drive mode · A+ by ear", subtitle = "Hear a question, answer out loud, hear the answer",
+            leading = { com.dudlatitat.nextchapter.ui.components.IconBadge("开车", Night.violet) },
+            onClick = {
+                com.dudlatitat.nextchapter.drive.DriveService.preferKind = "aplus"
+                planNav(com.dudlatitat.nextchapter.data.DayPlan.Item(com.dudlatitat.nextchapter.data.DayPlan.Kind.PLAY, "Drive", "", false, tool = "drive"))
+            },
         )
         val last = state.tests.lastOrNull()
         com.dudlatitat.nextchapter.ui.components.ListRow(
@@ -909,7 +920,7 @@ private fun StudyTimer(state: AppState, vm: MainViewModel) {
                 "Study timer · $subject",
                 subtitle = if (week.values.sum() == 0) "Time your A+, school or Chinese study" else "Today ${S.label(S.dayTotal(state))} · this week ${S.label(week.values.sum())}", divider = false,
                 leading = { com.dudlatitat.nextchapter.ui.components.IconBadge("时", Night.jade) },
-                trailing = { com.dudlatitat.nextchapter.ui.components.GoChip("▶ Start", Night.jade) { vm.startTimer(subject) } },
+                trailing = { TextButton(onClick = { vm.startTimer(subject) }) { Text("▶ Start", color = Night.jade) } },
                 onClick = { open = true },
             )
         }

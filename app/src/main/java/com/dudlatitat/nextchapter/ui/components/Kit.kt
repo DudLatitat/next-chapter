@@ -298,3 +298,14 @@ fun ActionRow(title: String, action: String, color: Color, onAction: () -> Unit,
         trailing = { GoChip(action, color, onAction) },
     )
 }
+
+
+/** Set while a focused session (review, a practice exam) is on screen: the tab bar steps aside. */
+val LocalFocusMode = androidx.compose.runtime.staticCompositionLocalOf<androidx.compose.runtime.MutableState<Boolean>> { androidx.compose.runtime.mutableStateOf(false) }
+
+/** Call at the top of a focused session: hides the tab bar while it's shown. */
+@Composable
+fun FocusMode() {
+    val f = LocalFocusMode.current
+    androidx.compose.runtime.DisposableEffect(Unit) { f.value = true; onDispose { f.value = false } }
+}
