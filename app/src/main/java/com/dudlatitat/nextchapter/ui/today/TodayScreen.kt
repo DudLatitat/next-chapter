@@ -117,6 +117,20 @@ fun TodayScreen(
         Header(state, vm, minute, onSettings, onOpenMove, onTrip = onStudy, onSearch = com.dudlatitat.nextchapter.ui.components.LocalAppNav.current.openSearch)
         if (state.tripModeOn()) TripModeCard(state, vm, onPhrasebook)
         if (!calm) ExamDayCard(state, vm, onWarmUp = onAPlus)
+        // At work: a quiet break, no sound needed.
+        if (!calm && com.dudlatitat.nextchapter.data.QuietBreak.workMode(state, today(), nowMin)) com.dudlatitat.nextchapter.data.QuietBreak.line(state)?.let { line ->
+            GlassCard(onClick = { onTool("quiet") }) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    com.dudlatitat.nextchapter.ui.components.IconBadge("静", Night.violet, 40.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Quiet break 🤫", style = MaterialTheme.typography.titleSmall, color = Night.ink)
+                        Text(line, style = MaterialTheme.typography.bodySmall, color = Night.muted)
+                    }
+                    Text("›", style = MaterialTheme.typography.titleLarge, color = Night.muted)
+                }
+            }
+        }
         // Just after her call: a word you heard is freshest now. One tap to look it up and save it.
         if (com.dudlatitat.nextchapter.data.NowPlan.afterCall(nowMin)) {
             val openSearch = com.dudlatitat.nextchapter.ui.components.LocalAppNav.current.openSearch

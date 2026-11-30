@@ -235,7 +235,7 @@ private fun CharSheet(state: AppState, vm: MainViewModel, c: String, anatomy: Ma
 
 /** 找字 · Spot the character: a phrase with one character missing; pick it from look-alikes. */
 @Composable
-fun SpotScreen(state: AppState, vm: MainViewModel, onBack: () -> Unit) {
+fun SpotScreen(state: AppState, vm: MainViewModel, onBack: () -> Unit, n: Int = 10, quiet: Boolean = false) {
     BackHandler(onBack = onBack)
     com.dudlatitat.nextchapter.ui.components.FocusMode()
     val context = LocalContext.current
@@ -247,7 +247,7 @@ fun SpotScreen(state: AppState, vm: MainViewModel, onBack: () -> Unit) {
     val round = remember {
         val path = Characters.path(state)
         fun parts(c: String) = a[c]?.let { Anatomy.parts(it) }.orEmpty()
-        Characters.round(state, similar = { c -> Characters.sharingParts(c, path, ::parts) })
+        Characters.round(state, n, similar = { c -> Characters.sharingParts(c, path, ::parts) })
     }
     var i by rememberSaveable { mutableIntStateOf(0) }
     var picked by remember { mutableStateOf<String?>(null) }
@@ -301,7 +301,7 @@ fun SpotScreen(state: AppState, vm: MainViewModel, onBack: () -> Unit) {
                             .pressClick(enabled = picked == null) {
                                 picked = o
                                 if (o == q.answer) right++ else { vm.spotMiss(q.answer, o); mixups.add(q.answer to o) }
-                                vm.speaker.say(q.hanzi)
+                                if (!quiet) vm.speaker.say(q.hanzi)
                             },
                         contentAlignment = Alignment.Center,
                     ) { Text(o, fontSize = 40.sp, color = Night.ink) }

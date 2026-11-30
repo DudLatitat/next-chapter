@@ -139,6 +139,7 @@ fun LearnScreen(
                 "writing" -> WritingScreen(state, vm, onBack = { tool = null })
                 "drive" -> DriveScreen(vm, onBack = { tool = null })
                 "path" -> PathScreen(state, vm, onBack = { tool = null })
+                "quiet" -> QuietBreakScreen(state, vm, onBack = { tool = null })
                 "chars" -> CharactersScreen(state, vm, onBack = { tool = null }, onSpot = { tool = "spot" })
                 "spot" -> SpotScreen(state, vm, onBack = { tool = null })
                 "grammar" -> GrammarScreen(state, vm, onBack = { tool = null })

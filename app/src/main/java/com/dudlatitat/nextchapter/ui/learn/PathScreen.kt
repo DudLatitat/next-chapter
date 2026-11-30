@@ -148,6 +148,11 @@ private enum class Stage { LEARN, RECALL, TALK, DONE }
 private fun PackSession(state: AppState, vm: MainViewModel, pack: Path.Pack, startAtConvo: Boolean, onDone: () -> Unit) {
     com.dudlatitat.nextchapter.ui.components.FocusMode()
     var stage by remember { mutableStateOf(if (startAtConvo) Stage.TALK else Stage.LEARN) }
+    // Whisper mode: no mic; say it in your head or whisper, then check yourself. On by itself at work.
+    var whisper by remember {
+        val now = java.time.LocalTime.now().let { it.hour * 60 + it.minute }
+        mutableStateOf(com.dudlatitat.nextchapter.data.QuietBreak.workMode(state, com.dudlatitat.nextchapter.data.today(), now))
+    }
     var confirmLeave by remember { mutableStateOf(false) }
     BackHandler { if (stage == Stage.DONE || startAtConvo) onDone() else confirmLeave = true }
     if (confirmLeave) androidx.compose.material3.AlertDialog(
@@ -160,7 +165,9 @@ private fun PackSession(state: AppState, vm: MainViewModel, pack: Path.Pack, sta
     Column(Modifier.fillMaxSize().readable().padding(horizontal = screenGutter())) {
         SubHeader(pack.title, { if (stage == Stage.DONE || startAtConvo) onDone() else confirmLeave = true }, zh = pack.zh + " · " + when (stage) {
             Stage.LEARN -> "1 hear and say"; Stage.RECALL -> "2 from memory"; Stage.TALK -> "3 conversation"; Stage.DONE -> "done"
-        }, handleBack = false)
+        }, handleBack = false) {
+            if (stage != Stage.DONE) TextButton(onClick = { whisper = !whisper }) { Text(if (whisper) "🤫 Quiet" else "🎤 Out loud", color = if (whisper) Night.violet else Night.muted) }
+        }
         // The three steps as a bar.
         Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf(Stage.LEARN, Stage.RECALL, Stage.TALK).forEach { s ->
@@ -168,9 +175,9 @@ private fun PackSession(state: AppState, vm: MainViewModel, pack: Path.Pack, sta
             }
         }
         when (stage) {
-            Stage.LEARN -> LearnStep(vm, pack) { stage = Stage.RECALL }
-            Stage.RECALL -> RecallStep(vm, pack, known) { stage = Stage.TALK }
-            Stage.TALK -> TalkStep(vm, pack, known) {
+            Stage.LEARN -> LearnStep(vm, pack, whisper) { stage = Stage.RECALL }
+            Stage.RECALL -> RecallStep(vm, pack, known, whisper) { stage = Stage.TALK }
+            Stage.TALK -> TalkStep(vm, pack, known, whisper) {
                 if (pack.id !in state.pathDone) vm.finishPack(pack.id)
                 stage = Stage.DONE
             }
@@ -207,7 +214,7 @@ private fun rememberListen(listener: Listener, listenFor: () -> List<String>, on
 
 // Step 1: hear each phrase, see it, say it.
 @Composable
-private fun LearnStep(vm: MainViewModel, pack: Path.Pack, onNext: () -> Unit) {
+private fun LearnStep(vm: MainViewModel, pack: Path.Pack, whisper: Boolean, onNext: () -> Unit) {
     var i by remember { mutableIntStateOf(0) }
     val item = pack.items[i]
     LaunchedEffect(i) { vm.speaker.say(item.hanzi) }
@@ -230,9 +237,13 @@ private fun LearnStep(vm: MainViewModel, pack: Path.Pack, onNext: () -> Unit) {
             }
         }
         Spacer(Modifier.height(18.dp))
-        Text("Say it out loud", style = MaterialTheme.typography.titleSmall, color = Night.ink)
-        MicButton(listener.recording, listener.level, listener.busy, onClick = listen)
-        HeardLine(heard, item.hanzi)
+        if (whisper) {
+            Text("Whisper it, or say it in your head, twice", style = MaterialTheme.typography.titleSmall, color = Night.violet, textAlign = TextAlign.Center)
+        } else {
+            Text("Say it out loud", style = MaterialTheme.typography.titleSmall, color = Night.ink)
+            MicButton(listener.recording, listener.level, listener.busy, onClick = listen)
+            HeardLine(heard, item.hanzi)
+        }
         Spacer(Modifier.height(12.dp))
         PrimaryButton(if (i + 1 < pack.items.size) "Next phrase" else "Now from memory", { if (i + 1 < pack.items.size) i++ else onNext() }, Modifier.fillMaxWidth())
         Spacer(Modifier.height(24.dp))
@@ -253,7 +264,7 @@ private fun HeardLine(heard: Path.Heard?, target: String) {
 
 // Step 2: English only; say it from memory. Misses come back at the end of the round.
 @Composable
-private fun RecallStep(vm: MainViewModel, pack: Path.Pack, known: List<Path.Item>, onNext: () -> Unit) {
+private fun RecallStep(vm: MainViewModel, pack: Path.Pack, known: List<Path.Item>, whisper: Boolean, onNext: () -> Unit) {
     val queue = remember { pack.items.shuffled().toMutableList() }
     var current by remember { mutableStateOf(queue.first()) }
     var left by remember { mutableIntStateOf(queue.size) }
@@ -287,7 +298,11 @@ private fun RecallStep(vm: MainViewModel, pack: Path.Pack, known: List<Path.Item
             }
         }
         Spacer(Modifier.height(18.dp))
-        if (!shown) {
+        if (!shown && whisper) {
+            Text("Say it in your head or whisper it, then check", style = MaterialTheme.typography.bodyMedium, color = Night.violet, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(10.dp))
+            PrimaryButton("Show me", { shown = true }, Modifier.fillMaxWidth())
+        } else if (!shown) {
             MicButton(listener.recording, listener.level, listener.busy, onClick = listen)
             Text(if (listener.recording) "Listening…" else "Say it, then tap to stop", style = MaterialTheme.typography.bodySmall, color = Night.muted)
             TextButton(onClick = { shown = true; vm.speaker.say(current.hanzi) }) { Text("Can't say it now? Show me", color = Night.muted) }
@@ -305,7 +320,7 @@ private fun RecallStep(vm: MainViewModel, pack: Path.Pack, known: List<Path.Item
 
 // Step 3: the conversation. They speak; you answer in Chinese from the English prompt.
 @Composable
-private fun TalkStep(vm: MainViewModel, pack: Path.Pack, known: List<Path.Item>, onNext: () -> Unit) {
+private fun TalkStep(vm: MainViewModel, pack: Path.Pack, known: List<Path.Item>, whisper: Boolean, onNext: () -> Unit) {
     var at by remember { mutableIntStateOf(0) }
     val turn = pack.turns[at]
     var heard by remember(at) { mutableStateOf<Pair<Path.Heard, Path.Item?>?>(null) }
@@ -313,7 +328,8 @@ private fun TalkStep(vm: MainViewModel, pack: Path.Pack, known: List<Path.Item>,
     var tapped by remember(at) { mutableStateOf<Path.Item?>(null) }
     val choices = remember(at) { Path.choices(turn, known) }
     val listener = remember { Listener() }
-    LaunchedEffect(at) { vm.speaker.say(turn.hanzi) }
+    var revealed by remember(at) { mutableStateOf(false) }
+    LaunchedEffect(at) { if (!whisper) vm.speaker.say(turn.hanzi) }
     val listen = rememberListen(listener, { Path.listenFor(turn, known) }) { text ->
         heard = Path.judge(text, turn, known)
         if (heard?.first == Path.Heard.RIGHT) heard?.second?.let { vm.speaker.say(it.hanzi) }
@@ -345,6 +361,22 @@ private fun TalkStep(vm: MainViewModel, pack: Path.Pack, known: List<Path.Item>,
         Spacer(Modifier.height(16.dp))
         val result = heard
         when {
+            // Whisper: answer in your head, reveal, and be honest with yourself.
+            whisper && !right && result == null && tapped == null -> {
+                if (!revealed) {
+                    Text("Answer in your head or whisper it, then check", style = MaterialTheme.typography.bodyMedium, color = Night.violet)
+                    Spacer(Modifier.height(10.dp))
+                    PrimaryButton("Show the answer", { revealed = true }, Modifier.fillMaxWidth())
+                } else {
+                    ReplyBubble(turn.answers.first(), Night.violet, "One right answer")
+                    if (turn.answers.size > 1) Text("Also right: " + turn.answers.drop(1).joinToString(" · ") { it.hanzi }, style = MaterialTheme.typography.bodySmall, color = Night.muted, modifier = Modifier.padding(top = 6.dp))
+                    Spacer(Modifier.height(14.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        com.dudlatitat.nextchapter.ui.components.SecondaryButton("Missed it", { if (at + 1 < pack.turns.size) at++ else onNext() }, Modifier.weight(1f))
+                        PrimaryButton("I had it", { if (at + 1 < pack.turns.size) at++ else onNext() }, Modifier.weight(1f), color = Night.jade)
+                    }
+                }
+            }
             right -> {
                 val said = result?.second ?: tapped
                 ReplyBubble(said ?: turn.answers.first(), Night.jade, "✓ 对了!")
