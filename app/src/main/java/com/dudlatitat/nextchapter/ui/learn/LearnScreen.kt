@@ -138,6 +138,7 @@ fun LearnScreen(
                 "dialogues" -> DialoguesScreen(vm, onBack = { tool = "dinner" }, onCalibrate = { calibrating = true })
                 "writing" -> WritingScreen(state, vm, onBack = { tool = null })
                 "drive" -> DriveScreen(vm, onBack = { tool = null })
+                "path" -> PathScreen(state, vm, onBack = { tool = null })
                 "chars" -> CharactersScreen(state, vm, onBack = { tool = null }, onSpot = { tool = "spot" })
                 "spot" -> SpotScreen(state, vm, onBack = { tool = null })
                 "grammar" -> GrammarScreen(state, vm, onBack = { tool = null })
@@ -424,7 +425,8 @@ private fun Review(state: AppState, vm: MainViewModel, onClose: () -> Unit, onCa
     // Today's reviews before this session, so the bar continues from Today's "4/10" instead of restarting at 0.
     val before = rememberSaveable { if (practice) 0 else (state.days[today()]?.reviews ?: 0) }
     var shown by rememberSaveable { mutableStateOf(false) }
-    var direction by rememberSaveable { mutableStateOf(Direction.READ) }
+    // Path first: reviews ask the way a conversation does (English → you say it).
+    var direction by rememberSaveable { mutableStateOf(if (state.pathMode) Direction.SAY else Direction.READ) }
     var speaking by remember { mutableStateOf(false) }
     // Phrases missed at least once this session, for the summary at the end.
     val missed = rememberSaveable(saver = idListSaver) { mutableStateListOf<String>() }

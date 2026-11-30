@@ -58,7 +58,9 @@ object Srs {
             val n = maxOf(words.size, phrases.size)
             for (i in 0 until n) { phrases.getOrNull(i)?.let(::add); words.getOrNull(i)?.let(::add) }
         }
-        val fresh = mixed.take(room)
+        // Conversation path first: the path brings its own new phrases, so the big decks wait
+        // (your own phrases and trip prep still come).
+        val fresh = if (state.pathMode) (mine).take(room) else mixed.take(room)
         return due + fresh
     }
 

@@ -57,6 +57,7 @@ object PracticeTools {
         ),
         Situation(
             "talk", "对话", "Talk & text", "Scenes, chats, typing, phrasebook", Night.jade, listOf(
+                t("path", "基础", "Conversation path", "Common phrases five at a time, then a real conversation"),
                 t("dinner", "对话", "Talk", "Act out scenes, or just listen"),
                 t("texts", "微信", "Texts", "Reply to WeChat chats"),
                 t("sprint", "打字", "Typing sprint", "Type pinyin fast"),
@@ -93,7 +94,7 @@ fun SuggestedNext(state: AppState, onTool: (String) -> Unit, onDeck: (String) ->
     val (label, go) = when {
         game != null -> {
             val t = PracticeTools.tool(game)
-            "Today's game · ${t?.zh ?: ""} ${t?.name ?: game}" to { onTool(game) }
+            (if (game == "path") "Today's pack · ${com.dudlatitat.nextchapter.data.Path.next(state)?.title ?: "Conversation path"}" else "Today's game · ${t?.zh ?: ""} ${t?.name ?: game}") to { onTool(game) }
         }
         piece != null && pieceTool != null -> {
             "Next for her family · ${piece.label}" to {

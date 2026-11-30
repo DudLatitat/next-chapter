@@ -35,7 +35,7 @@ class SrsTest {
         val later = card("later").copy(firstSeen = day - 5, due = day + 3, interval = 3, reps = 2)
         val seenToday = card("today").copy(firstSeen = day, due = day + 1, interval = 1, reps = 1)
         val fresh = (1..10).map { card("new$it") }
-        val q = Srs.queue(AppState(cards = listOf(due, later, seenToday) + fresh, newPerDay = 3), day)
+        val q = Srs.queue(AppState(cards = listOf(due, later, seenToday) + fresh, newPerDay = 3, pathMode = false), day)
         assertEquals("due", q.first().id)
         assertTrue("not due yet", q.none { it.id == "later" })
         assertEquals("3 a day minus the one already started today", 2, q.count { it.isNew })

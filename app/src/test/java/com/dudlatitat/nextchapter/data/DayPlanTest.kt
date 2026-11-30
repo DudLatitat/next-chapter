@@ -10,7 +10,7 @@ class DayPlanTest {
     private fun due(n: Int, overdueBy: Int = 0) = (0 until n).map { Card("daily:c$it", "字$it", "zì", "w", "daily", firstSeen = 1, due = d - overdueBy - it, interval = 3, reps = 2) }
 
     @Test fun threeItemsAndTheBarFills() {
-        val s = AppState(cards = due(30), studyDays = listOf(d - 1), newPerDay = 0)
+        val s = AppState(cards = due(30), studyDays = listOf(d - 1), newPerDay = 0, pathMode = false)
         val p = DayPlan.today(s, d)
         assertEquals(listOf(DayPlan.Kind.REVIEW, DayPlan.Kind.PLAY, DayPlan.Kind.LIFE), p.items.map { it.kind })
         assertEquals("Review 10 phrases", p.items[0].title)

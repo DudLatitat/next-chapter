@@ -173,6 +173,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun gradeAPlus(id: String, g: Grade) = store.edit { s -> com.dudlatitat.nextchapter.data.APlus.graded(s, id, g) }
     /** The exam date for the A+ core you're on (shared with its tile on Career path). */
     fun setAPlusExam(iso: String?) = store.edit { s -> com.dudlatitat.nextchapter.data.Career.withDate(s, if (com.dudlatitat.nextchapter.data.APlus.core(s) == 2) "aplus2" else "aplus1", iso) }
+    // ---- 基础对话 Conversation path ----
+    fun finishPack(id: String) = store.edit { s -> com.dudlatitat.nextchapter.data.Path.packs.firstOrNull { it.id == id }?.let { com.dudlatitat.nextchapter.data.Path.finish(s, it) } ?: s }
+    fun setPathMode(on: Boolean) = store.edit { it.copy(pathMode = on) }
+
     // ---- 汉字 Characters ----
     fun setCharStory(c: String, text: String) = store.edit { s ->
         val t = text.trim().take(200)

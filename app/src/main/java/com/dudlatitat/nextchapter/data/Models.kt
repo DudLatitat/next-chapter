@@ -58,6 +58,7 @@ val Decks = listOf(
     Deck("health", "Health", "看病", "When you're not feeling well"),
     Deck("sichuan", "Sichuanese", "四川话", "Local words you'll hear around Sichuan"),
     Deck("mine", "My phrases", "我的", "Things you added yourself"),
+    Deck("path", "Conversation path", "基础对话", "The most common things people say, learned five at a time"),
 )
 
 @Serializable
@@ -298,4 +299,8 @@ data class AppState(
     val charsLearned: Map<String, Long> = emptyMap(),
     /** Look-alike mix-ups from Spot the character ("己|已" → times), so those pairs come back. */
     val lookAlikeMisses: Map<String, Int> = emptyMap(),
+    /** Conversation path first: new phrases come only from the path (plus your own and trip prep). */
+    val pathMode: Boolean = true,
+    /** Conversation path packs you've finished, with the day. */
+    val pathDone: Map<String, Long> = emptyMap(),
 )

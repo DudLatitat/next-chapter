@@ -79,7 +79,15 @@ object DayPlan {
             progress = if (reviewedToday >= goal || caughtUp) 1f else reviewedToday.toFloat() / goal,
         )
         val game = pickGame(s, day)
-        val play = Item(Kind.PLAY, "Play: ${games.getValue(game)}", "One round, about 3 min", done = s.played.values.any { it == day }, tool = game, ring = "Play")
+        // Path first: today's "play" is the next conversation pack (5 phrases + a conversation).
+        val pathNext = if (s.pathMode) Path.next(s) else null
+        val play = if (s.pathMode && (pathNext != null || Path.doneToday(s, day))) {
+            val doneToday = Path.doneToday(s, day)
+            Item(
+                Kind.PLAY, if (doneToday || pathNext == null) "Talk: today's pack ✓" else "Talk: ${pathNext.title}",
+                if (doneToday) "Done ✓" else "5 phrases + a conversation · about 8 min", done = doneToday, tool = "path", ring = "Play",
+            )
+        } else Item(Kind.PLAY, "Play: ${games.getValue(game)}", "One round, about 3 min", done = s.played.values.any { it == day }, tool = game, ring = "Play")
         val aplusDue = APlus.queue(s, day).size
         val aplusDone = s.aplus.count { it.last == day && it.due > day }
         val job = Routine.jobOn(s, java.time.LocalDate.ofEpochDay(day))

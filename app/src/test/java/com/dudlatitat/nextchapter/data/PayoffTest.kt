@@ -11,7 +11,7 @@ class PayoffTest {
     private fun due(n: Int) = (0 until n).map { Card("daily:c$it", "字$it", "zì", "w", "daily", firstSeen = 1, due = d - it, interval = 3, reps = 2) }
 
     @Test fun aGameClosesThePlayRing() {
-        val before = AppState(cards = due(20), studyDays = listOf(d - 1), newPerDay = 0)
+        val before = AppState(cards = due(20), studyDays = listOf(d - 1), newPerDay = 0, pathMode = false)
         val after = DayPlan.played(before, "numbers", d)
         val p = Payoff.of(before, after, d)
         val play = p.rings.first { it.kind == DayPlan.Kind.PLAY }
