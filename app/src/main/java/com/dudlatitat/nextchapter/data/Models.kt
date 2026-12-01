@@ -173,6 +173,29 @@ data class ToneEvent(val day: Long, val target: Int, val got: Int, val spoken: B
 @Serializable
 data class DayLog(val reviews: Int = 0, val seconds: Int = 0)
 
+/**
+ * One review, for measuring retention: which card, how (read / say / listen / quiet / talk),
+ * the grade (0 again, 1 hard, 2 good, 3 easy), days since it was last seen (−1 = first time)
+ * and the interval it had then. Short keys keep the saved file small.
+ */
+@Serializable
+data class ReviewEvent(val d: Long, val id: String, val g: Int, val how: String, val gap: Int = -1, val ivl: Int = 0)
+
+/** A placement test: each repeat-after-me sentence scored 0–4, plus the free-speech numbers. */
+@Serializable
+data class PlacementResult(
+    val day: Long,
+    val scores: Map<String, Int> = emptyMap(),
+    /** Characters the recognizer heard in the 2-minute "your day" recording. */
+    val freeChars: Int = 0,
+    /** Different characters among them. */
+    val freeUnique: Int = 0,
+    /** Seconds of the recording that had voice in it. */
+    val freeVoiced: Int = 0,
+    /** The recording's file name (kept on the phone, never in backups). */
+    val freeFile: String = "",
+)
+
 @Serializable
 data class AppState(
     val cards: List<Card> = emptyList(),
@@ -303,4 +326,8 @@ data class AppState(
     val pathMode: Boolean = true,
     /** Conversation path packs you've finished, with the day. */
     val pathDone: Map<String, Long> = emptyMap(),
+    /** Every review and spoken path answer, newest last (capped), so retention can be measured. */
+    val reviewLog: List<ReviewEvent> = emptyList(),
+    /** Placement tests taken (elicited imitation + free speech), oldest first. */
+    val placements: List<PlacementResult> = emptyList(),
 )

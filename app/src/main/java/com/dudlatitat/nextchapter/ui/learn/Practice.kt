@@ -58,6 +58,7 @@ object PracticeTools {
         Situation(
             "talk", "对话", "Talk & text", "Scenes, chats, typing, phrasebook", Night.jade, listOf(
                 t("path", "基础", "Conversation path", "Common phrases five at a time, then a real conversation"),
+                t("placement", "测试", "Placement test", "10 minutes: a baseline to measure real progress"),
                 t("dinner", "对话", "Talk", "Act out scenes, or just listen"),
                 t("texts", "微信", "Texts", "Reply to WeChat chats"),
                 t("sprint", "打字", "Typing sprint", "Type pinyin fast"),

@@ -62,7 +62,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (it) com.dudlatitat.nextchapter.notify.Alarms.all(getApplication(), store.state.value)
     }
 
-    fun grade(card: Card, grade: Grade) = store.edit { s -> com.dudlatitat.nextchapter.data.CardEdits.grade(s, card.id, grade) }
+    fun grade(card: Card, grade: Grade, how: String = "read") = store.edit { s -> com.dudlatitat.nextchapter.data.CardEdits.grade(s, card.id, grade, how = how) }
+    fun logTalk(hanzi: String, right: Boolean) = store.edit { s ->
+        val id = s.cards.firstOrNull { com.dudlatitat.nextchapter.data.Path.norm(it.hanzi) == com.dudlatitat.nextchapter.data.Path.norm(hanzi) }?.id ?: "path:$hanzi"
+        com.dudlatitat.nextchapter.data.CardEdits.logTalk(s, id, right)
+    }
     // Every finished game round also counts the day as practised (it used to break the 🔥 streak).
     fun saveSprint(cpm: Int) = store.edit { s -> com.dudlatitat.nextchapter.data.DayPlan.played(com.dudlatitat.nextchapter.data.Stats.practiced(if (cpm <= s.sprintBest) s else s.copy(sprintBest = cpm)), "sprint") }
     fun saveTextThread(id: String, score: Int) = store.edit { s -> com.dudlatitat.nextchapter.data.DayPlan.played(com.dudlatitat.nextchapter.data.Stats.practiced(if (score <= (s.textBest[id] ?: 0)) s else s.copy(textBest = s.textBest + (id to score))), "texts") }
@@ -173,6 +177,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun gradeAPlus(id: String, g: Grade) = store.edit { s -> com.dudlatitat.nextchapter.data.APlus.graded(s, id, g) }
     /** The exam date for the A+ core you're on (shared with its tile on Career path). */
     fun setAPlusExam(iso: String?) = store.edit { s -> com.dudlatitat.nextchapter.data.Career.withDate(s, if (com.dudlatitat.nextchapter.data.APlus.core(s) == 2) "aplus2" else "aplus1", iso) }
+    fun savePlacement(r: com.dudlatitat.nextchapter.data.PlacementResult) = store.edit { it.copy(placements = it.placements + r) }
+
     // ---- 基础对话 Conversation path ----
     fun finishPack(id: String) = store.edit { s -> com.dudlatitat.nextchapter.data.Path.packs.firstOrNull { it.id == id }?.let { com.dudlatitat.nextchapter.data.Path.finish(s, it) } ?: s }
     fun setPathMode(on: Boolean) = store.edit { it.copy(pathMode = on) }

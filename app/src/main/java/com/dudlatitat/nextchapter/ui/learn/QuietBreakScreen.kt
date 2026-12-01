@@ -97,8 +97,8 @@ fun QuietBreakScreen(state: AppState, vm: MainViewModel, onBack: () -> Unit) {
             PrimaryButton("Show me", { shown = true }, Modifier.fillMaxWidth())
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SecondaryButton("Again", { vm.grade(c, Grade.AGAIN); shown = false; i++ }, Modifier.weight(1f))
-                PrimaryButton("Got it", { vm.grade(c, Grade.GOOD); got++; shown = false; i++ }, Modifier.weight(1f), color = Night.jade)
+                SecondaryButton("Again", { vm.grade(c, Grade.AGAIN, "quiet"); shown = false; i++ }, Modifier.weight(1f))
+                PrimaryButton("Got it", { vm.grade(c, Grade.GOOD, "quiet"); got++; shown = false; i++ }, Modifier.weight(1f), color = Night.jade)
             }
         }
         Spacer(Modifier.height(24.dp))

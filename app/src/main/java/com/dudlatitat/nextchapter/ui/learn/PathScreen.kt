@@ -332,6 +332,7 @@ private fun TalkStep(vm: MainViewModel, pack: Path.Pack, known: List<Path.Item>,
     LaunchedEffect(at) { if (!whisper) vm.speaker.say(turn.hanzi) }
     val listen = rememberListen(listener, { Path.listenFor(turn, known) }) { text ->
         heard = Path.judge(text, turn, known)
+        if (heard?.first != Path.Heard.NOTHING) vm.logTalk(turn.answers.first().hanzi, heard?.first == Path.Heard.RIGHT)
         if (heard?.first == Path.Heard.RIGHT) heard?.second?.let { vm.speaker.say(it.hanzi) }
     }
     val right = heard?.first == Path.Heard.RIGHT || (tapped != null && turn.answers.any { Path.norm(it.hanzi) == Path.norm(tapped!!.hanzi) })
@@ -372,8 +373,8 @@ private fun TalkStep(vm: MainViewModel, pack: Path.Pack, known: List<Path.Item>,
                     if (turn.answers.size > 1) Text("Also right: " + turn.answers.drop(1).joinToString(" · ") { it.hanzi }, style = MaterialTheme.typography.bodySmall, color = Night.muted, modifier = Modifier.padding(top = 6.dp))
                     Spacer(Modifier.height(14.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        com.dudlatitat.nextchapter.ui.components.SecondaryButton("Missed it", { if (at + 1 < pack.turns.size) at++ else onNext() }, Modifier.weight(1f))
-                        PrimaryButton("I had it", { if (at + 1 < pack.turns.size) at++ else onNext() }, Modifier.weight(1f), color = Night.jade)
+                        com.dudlatitat.nextchapter.ui.components.SecondaryButton("Missed it", { vm.logTalk(turn.answers.first().hanzi, false); if (at + 1 < pack.turns.size) at++ else onNext() }, Modifier.weight(1f))
+                        PrimaryButton("I had it", { vm.logTalk(turn.answers.first().hanzi, true); if (at + 1 < pack.turns.size) at++ else onNext() }, Modifier.weight(1f), color = Night.jade)
                     }
                 }
             }
@@ -413,7 +414,7 @@ private fun TalkStep(vm: MainViewModel, pack: Path.Pack, known: List<Path.Item>,
                     Box(
                         Modifier.fillMaxWidth().padding(vertical = 5.dp).heightIn(min = 56.dp).clip(RoundedCornerShape(16.dp))
                             .background(Night.card.copy(alpha = 0.55f)).border(1.dp, Night.outline.copy(alpha = 0.6f), RoundedCornerShape(16.dp))
-                            .pressClick { tapped = c; vm.speaker.say(c.hanzi) }.padding(horizontal = 16.dp, vertical = 12.dp),
+                            .pressClick { tapped = c; vm.logTalk(turn.answers.first().hanzi, turn.answers.any { Path.norm(it.hanzi) == Path.norm(c.hanzi) }); vm.speaker.say(c.hanzi) }.padding(horizontal = 16.dp, vertical = 12.dp),
                         contentAlignment = Alignment.CenterStart,
                     ) {
                         Column {

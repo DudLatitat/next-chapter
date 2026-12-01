@@ -11,8 +11,21 @@ object CardEdits {
         return copy(days = kept + (day to change(kept[day] ?: DayLog())))
     }
 
-    fun grade(s: AppState, id: String, grade: Grade, day: Long = today()): AppState =
-        s.copy(cards = s.cards.map { if (it.id == id) Srs.grade(it, grade, day) else it }).logged(day) { it.copy(reviews = it.reviews + 1) }
+    fun grade(s: AppState, id: String, grade: Grade, day: Long = today(), how: String = "read"): AppState {
+        val before = s.cards.firstOrNull { it.id == id }
+        val event = before?.let { ReviewEvent(day, id, grade.ordinal, how, it.last?.let { l -> (day - l).toInt() } ?: -1, it.interval) }
+        return s.copy(
+            cards = s.cards.map { if (it.id == id) Srs.grade(it, grade, day) else it },
+            reviewLog = if (event == null) s.reviewLog else (s.reviewLog + event).takeLast(LOG_CAP),
+        ).logged(day) { it.copy(reviews = it.reviews + 1) }
+    }
+
+    /** How many review events to keep (about a year of daily practice). */
+    const val LOG_CAP = 6000
+
+    /** A spoken path answer (not a graded review): logged so conversation results can be measured. */
+    fun logTalk(s: AppState, cardId: String, right: Boolean, day: Long = today()): AppState =
+        s.copy(reviewLog = (s.reviewLog + ReviewEvent(day, cardId, if (right) 2 else 0, "talk")).takeLast(LOG_CAP))
 
     fun add(s: AppState, hanzi: String, pinyin: String, english: String, now: Long = System.currentTimeMillis()): AppState {
         val card = Card(id = "mine:$now", hanzi = hanzi.trim(), pinyin = pinyin.trim(), english = english.trim(), deck = "mine", custom = true)

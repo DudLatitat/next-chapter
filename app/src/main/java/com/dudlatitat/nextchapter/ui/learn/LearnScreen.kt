@@ -140,6 +140,7 @@ fun LearnScreen(
                 "drive" -> DriveScreen(vm, onBack = { tool = null })
                 "path" -> PathScreen(state, vm, onBack = { tool = null })
                 "quiet" -> QuietBreakScreen(state, vm, onBack = { tool = null })
+                "placement" -> PlacementScreen(state, vm, onBack = { tool = null })
                 "chars" -> CharactersScreen(state, vm, onBack = { tool = null }, onSpot = { tool = "spot" })
                 "spot" -> SpotScreen(state, vm, onBack = { tool = null })
                 "grammar" -> GrammarScreen(state, vm, onBack = { tool = null })
@@ -420,14 +421,14 @@ private fun Review(state: AppState, vm: MainViewModel, onClose: () -> Unit, onCa
     androidx.compose.runtime.DisposableEffect(Unit) {
         onDispose { vm.logSeconds(((System.currentTimeMillis() - startedAt) / 1000).toInt()) }
     }
-    fun gradeCard(card: Card, g: Grade) { if (!practice) vm.grade(card, g) }
+    // Path first: reviews ask the way a conversation does (English → you say it).
+    var direction by rememberSaveable { mutableStateOf(if (state.pathMode) Direction.SAY else Direction.READ) }
+    fun gradeCard(card: Card, g: Grade) { if (!practice) vm.grade(card, g, direction.name.lowercase()) }
     val total = rememberSaveable { queue.size.coerceAtLeast(1) }
     var done by rememberSaveable { mutableIntStateOf(0) }
     // Today's reviews before this session, so the bar continues from Today's "4/10" instead of restarting at 0.
     val before = rememberSaveable { if (practice) 0 else (state.days[today()]?.reviews ?: 0) }
     var shown by rememberSaveable { mutableStateOf(false) }
-    // Path first: reviews ask the way a conversation does (English → you say it).
-    var direction by rememberSaveable { mutableStateOf(if (state.pathMode) Direction.SAY else Direction.READ) }
     var speaking by remember { mutableStateOf(false) }
     // Phrases missed at least once this session, for the summary at the end.
     val missed = rememberSaveable(saver = idListSaver) { mutableStateListOf<String>() }
