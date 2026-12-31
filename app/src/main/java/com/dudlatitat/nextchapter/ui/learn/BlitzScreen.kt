@@ -30,6 +30,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -78,6 +79,7 @@ import kotlinx.coroutines.delay
 fun BlitzScreen(state: AppState, vm: MainViewModel, onBack: () -> Unit) {
     FocusMode()
     BackHandler(onBack = onBack)
+    DisposableEffect(Unit) { onDispose { vm.speaker.stop() } }
     val haptic = rememberHaptic()
 
     val pool = remember(state.cards) {

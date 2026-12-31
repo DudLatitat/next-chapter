@@ -764,7 +764,10 @@ private fun Review(state: AppState, vm: MainViewModel, onClose: () -> Unit, onCa
     }
     val startedAt = remember { System.currentTimeMillis() }
     DisposableEffect(Unit) {
-        onDispose { vm.logSeconds(((System.currentTimeMillis() - startedAt) / 1000).toInt()) }
+        onDispose {
+            vm.speaker.stop()
+            vm.logSeconds(((System.currentTimeMillis() - startedAt) / 1000).toInt())
+        }
     }
     var direction by rememberSaveable { mutableStateOf(if (state.pathMode) Direction.SAY else Direction.READ) }
     fun gradeCard(card: Card, g: Grade) { if (!practice) vm.grade(card, g, direction.name.lowercase()) }
@@ -784,6 +787,7 @@ private fun Review(state: AppState, vm: MainViewModel, onClose: () -> Unit, onCa
 
     fun advance(c: Card, g: Grade) {
         haptic(if (g == Grade.AGAIN) HapticKind.Warning else HapticKind.Select)
+        vm.speaker.stop()
         undo = c to g
         lastGrade = g
         gradeCard(c, g)
@@ -793,6 +797,7 @@ private fun Review(state: AppState, vm: MainViewModel, onClose: () -> Unit, onCa
     }
     fun takeBack() {
         val (prev, g) = undo ?: return
+        vm.speaker.stop()
         if (!practice) vm.ungrade(prev)
         if (g == Grade.AGAIN) { val i = queue.lastIndexOf(prev.id); if (i >= 0) queue.removeAt(i) } else done = (done - 1).coerceAtLeast(0)
         queue.add(0, prev.id)
@@ -800,9 +805,18 @@ private fun Review(state: AppState, vm: MainViewModel, onClose: () -> Unit, onCa
         undo = null
     }
 
-    LaunchedEffect(card?.id) {
-        if (card == null) { if (!practice) vm.finishedSession() }
-        else if (direction != Direction.SAY) vm.speaker.say(card.hanzi)
+    LaunchedEffect(card?.id, direction) {
+        if (card == null) {
+            vm.speaker.stop()
+            if (!practice) vm.finishedSession()
+        } else if (direction != Direction.SAY) {
+            vm.speaker.say(card.hanzi)
+        }
+    }
+    LaunchedEffect(card?.id, shown, direction) {
+        if (card != null && shown && direction == Direction.SAY) {
+            vm.speaker.say(card.hanzi)
+        }
     }
 
     if (speaking && card != null) SpeakSheet(card, vm, onCalibrate, onDismiss = { speaking = false })
@@ -1023,7 +1037,6 @@ private fun Review(state: AppState, vm: MainViewModel, onClose: () -> Unit, onCa
                                 .background(color.copy(alpha = if (Night.isLight) 0.14f else 0.22f))
                                 .border(1.dp, color.copy(alpha = 0.45f), padShape)
                                 .pressClick(haptic = false) {
-                                    if (direction == Direction.SAY && g != Grade.AGAIN) vm.speaker.say(card.hanzi)
                                     advance(card, g)
                                 },
                             verticalArrangement = Arrangement.Center,
