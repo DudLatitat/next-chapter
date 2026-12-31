@@ -487,7 +487,7 @@ private fun FloatingDock(current: Tab, onPick: (Tab) -> Unit, onQuick: () -> Uni
                 .clip(CircleShape)
                 .background(Night.ctaBrush)
                 .pressClick(haptic = false) {
-                    haptic(HapticKind.Confirm)
+                    haptic(HapticKind.Success)
                     onQuick()
                 },
             contentAlignment = Alignment.Center,

@@ -224,9 +224,9 @@ fun TodayScreen(
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(Radius.l))
+                        .clip(RoundedCornerShape(Radius.lg))
                         .background(Night.violet.copy(alpha = 0.18f))
-                        .border(1.dp, Night.violet.copy(alpha = 0.42f), RoundedCornerShape(Radius.l))
+                        .border(1.dp, Night.violet.copy(alpha = 0.42f), RoundedCornerShape(Radius.lg))
                         .pressClick { onTool("quiet") }
                         .padding(horizontal = Space.l, vertical = Space.m),
                 ) {
@@ -251,7 +251,7 @@ fun TodayScreen(
             state = state,
             day = day,
             onQuickAddCal = {
-                haptic(HapticKind.Confirm)
+                haptic(HapticKind.Success)
                 vm.addCalories(250)
                 feedback?.showUndo("+250 cal logged") { vm.undoCalories() }
             },
@@ -260,7 +260,7 @@ fun TodayScreen(
         )
 
         // 6. 2-Column Editorial Duo: Say Tonight + Daily Prayer
-        val tonight = TonightLine.active(state.tonight, day, nowMin)
+        val tonight = state.tonight?.takeIf { TonightLine.showing(it, day, nowMin) }
         val potd = remember(state.cards, day) { state.phraseOfTheDay(day) }
         val sayHanzi = tonight?.hanzi ?: potd?.hanzi ?: "我今天很想你"
         val sayEn = tonight?.english ?: potd?.english ?: "Tap to listen"
@@ -802,7 +802,7 @@ private fun MiniTicketStub(state: AppState, onClick: () -> Unit) {
                 Text(sub, style = MaterialTheme.typography.bodySmall, color = Night.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.width(Space.m))
-            val badgeShape = RoundedCornerShape(Radius.l)
+            val badgeShape = RoundedCornerShape(Radius.lg)
             Column(
                 Modifier
                     .clip(badgeShape)

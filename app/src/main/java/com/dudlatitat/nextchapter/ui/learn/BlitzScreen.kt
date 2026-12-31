@@ -133,7 +133,7 @@ fun BlitzScreen(state: AppState, vm: MainViewModel, onBack: () -> Unit) {
         }
         finished = true
         vm.saveBlitzScore(score)
-        haptic(HapticKind.Confirm)
+        haptic(HapticKind.Success)
     }
 
     // Auto-speak each new card
@@ -239,7 +239,7 @@ fun BlitzScreen(state: AppState, vm: MainViewModel, onBack: () -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                GlassCard(strong = true) {
+                GlassCard {
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(if (isNewBest) "NEW PERSONAL BEST" else "TIME'S UP", style = MonoStyle.copy(letterSpacing = 1.4.sp), color = if (isNewBest) Night.sun else Night.jade)
                         Spacer(Modifier.height(Space.s))
@@ -398,7 +398,7 @@ fun BlitzScreen(state: AppState, vm: MainViewModel, onBack: () -> Unit) {
                             isPicked && !isTarget -> Night.coral
                             else -> Night.outline.copy(alpha = 0.65f)
                         }
-                        val optShape = RoundedCornerShape(Radius.l)
+                        val optShape = RoundedCornerShape(Radius.lg)
                         Box(
                             Modifier
                                 .fillMaxWidth()
@@ -421,12 +421,12 @@ fun BlitzScreen(state: AppState, vm: MainViewModel, onBack: () -> Unit) {
                                         }
                                         score += 10 * m
                                         lastFlash = true
-                                        haptic(if (combo % 3 == 0) HapticKind.Confirm else HapticKind.Tap)
+                                        haptic(if (combo % 3 == 0) HapticKind.Success else HapticKind.Tap)
                                     } else {
                                         combo = 0
                                         misses += 1
                                         lastFlash = false
-                                        haptic(HapticKind.Warn)
+                                        haptic(HapticKind.Warning)
                                     }
                                 }
                                 .padding(horizontal = Space.l, vertical = Space.m),

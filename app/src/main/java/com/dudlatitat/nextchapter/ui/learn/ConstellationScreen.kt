@@ -310,7 +310,7 @@ fun ConstellationScreen(state: AppState, vm: MainViewModel, onBack: () -> Unit) 
             modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = screenGutter(), vertical = Space.l),
         ) {
             selected?.let { node ->
-                GlassCard(strong = true) {
+                GlassCard {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(
@@ -342,7 +342,7 @@ fun ConstellationScreen(state: AppState, vm: MainViewModel, onBack: () -> Unit) 
                                     .background(Night.sun.copy(alpha = 0.22f))
                                     .border(1.dp, Night.sun, CircleShape)
                                     .pressClick {
-                                        haptic(HapticKind.Confirm)
+                                        haptic(HapticKind.Success)
                                         vm.recordReal(node.card)
                                     },
                                 contentAlignment = Alignment.Center,

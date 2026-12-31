@@ -285,8 +285,12 @@ private fun MoveHome(state: AppState, vm: MainViewModel, pageState: MutableState
                                         if (idx > 0) HorizontalDivider(Modifier.padding(vertical = Space.s), color = Night.outline.copy(alpha = 0.35f))
                                         Row(Modifier.fillMaxWidth().pressClick { page = "flights" }, verticalAlignment = Alignment.CenterVertically) {
                                             Column(Modifier.weight(1f)) {
-                                                Text(tr.name.ifBlank { "Chengdu trip" }, style = MaterialTheme.typography.titleSmall, color = Night.ink)
-                                                Text("${prettyDate(tr.depart) ?: tr.depart} → ${prettyDate(tr.returnDate) ?: tr.returnDate}", style = MaterialTheme.typography.bodySmall, color = Night.muted)
+                                                Text(tr.airline.ifBlank { "Chengdu trip" }, style = MaterialTheme.typography.titleSmall, color = Night.ink)
+                                                Text(
+                                                    (prettyDate(tr.depart) ?: tr.depart) + (tr.returnDate?.let { " → ${prettyDate(it) ?: it}" } ?: ""),
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = Night.muted,
+                                                )
                                             }
                                             val d = daysUntil(tr.depart)
                                             if (d != null && d >= 0) Text("${d}d", style = MonoStyle.copy(fontWeight = FontWeight.Bold), color = Night.rose)

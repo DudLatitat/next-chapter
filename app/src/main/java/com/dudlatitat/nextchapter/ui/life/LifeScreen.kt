@@ -303,9 +303,9 @@ private fun LifeHome(state: AppState, vm: MainViewModel, pageState: MutableState
                             Box(
                                 Modifier
                                     .weight(1f)
-                                    .clip(RoundedCornerShape(Radius.l))
+                                    .clip(RoundedCornerShape(Radius.lg))
                                     .background(Night.cardHigh)
-                                    .border(1.dp, Night.outline.copy(alpha = 0.6f), RoundedCornerShape(Radius.l))
+                                    .border(1.dp, Night.outline.copy(alpha = 0.6f), RoundedCornerShape(Radius.lg))
                                     .pressClick { page = "test" }
                                     .padding(vertical = 12.dp),
                                 contentAlignment = Alignment.Center,
@@ -315,9 +315,9 @@ private fun LifeHome(state: AppState, vm: MainViewModel, pageState: MutableState
                             Box(
                                 Modifier
                                     .weight(1f)
-                                    .clip(RoundedCornerShape(Radius.l))
+                                    .clip(RoundedCornerShape(Radius.lg))
                                     .background(Night.cardHigh)
-                                    .border(1.dp, Night.outline.copy(alpha = 0.6f), RoundedCornerShape(Radius.l))
+                                    .border(1.dp, Night.outline.copy(alpha = 0.6f), RoundedCornerShape(Radius.lg))
                                     .pressClick {
                                         DriveService.preferKind = "aplus"
                                         planNav(DayPlan.Item(DayPlan.Kind.PLAY, "Drive", "", false, tool = "drive"))
@@ -428,11 +428,11 @@ private fun LifeHome(state: AppState, vm: MainViewModel, pageState: MutableState
                                 Box(
                                     Modifier
                                         .weight(1f)
-                                        .clip(RoundedCornerShape(Radius.l))
+                                        .clip(RoundedCornerShape(Radius.lg))
                                         .background(Night.cardHigh)
-                                        .border(1.dp, Night.mint.copy(alpha = 0.45f), RoundedCornerShape(Radius.l))
+                                        .border(1.dp, Night.mint.copy(alpha = 0.45f), RoundedCornerShape(Radius.lg))
                                         .pressClick {
-                                            haptic(HapticKind.Confirm)
+                                            haptic(HapticKind.Success)
                                             vm.addCalories(amt)
                                             feedback?.showUndo("+$amt cal logged") { vm.undoCalories() }
                                         }
