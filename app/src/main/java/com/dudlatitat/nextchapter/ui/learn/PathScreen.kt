@@ -14,8 +14,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -75,14 +77,16 @@ fun PathScreen(state: AppState, vm: MainViewModel, onBack: () -> Unit, initialPa
     val pack = open?.let { id -> Path.packs.firstOrNull { it.id == id } }
     if (pack != null) {
         androidx.compose.runtime.key(pack.id, convoOnly) {
-            PackSession(state, vm, pack, startAtConvo = convoOnly, onDone = { open = null; convoOnly = false })
+            PackSession(state, vm, pack, startAtConvo = convoOnly, onDone = {
+                if (initialPackId != null) onBack() else { open = null; convoOnly = false }
+            })
         }
         return
     }
     BackHandler(onBack = onBack)
     val next = Path.next(state)
     val (done, total) = Path.progress(state)
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).readable().padding(horizontal = screenGutter())) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).readable().padding(horizontal = screenGutter())) {
         SubHeader("Conversation path", onBack, zh = "基础对话 · five phrases at a time")
         Spacer(Modifier.height(8.dp))
         if (next != null) {
@@ -154,16 +158,16 @@ private fun PackSession(state: AppState, vm: MainViewModel, pack: Path.Pack, sta
         mutableStateOf(com.dudlatitat.nextchapter.data.QuietBreak.workMode(state, com.dudlatitat.nextchapter.data.today(), now))
     }
     var confirmLeave by remember { mutableStateOf(false) }
-    BackHandler { if (stage == Stage.DONE || startAtConvo) onDone() else confirmLeave = true }
+    BackHandler { if (stage == Stage.DONE || startAtConvo || stage == Stage.LEARN) onDone() else confirmLeave = true }
     if (confirmLeave) androidx.compose.material3.AlertDialog(
-        onDismissRequest = { confirmLeave = false }, containerColor = Night.ground1,
+        onDismissRequest = { confirmLeave = false }, containerColor = Night.sheet,
         title = { Text("Leave this pack?") }, text = { Text("You can start it again any time.") },
         confirmButton = { TextButton(onClick = { confirmLeave = false }) { Text("Keep going", color = Night.sun) } },
         dismissButton = { TextButton(onClick = { confirmLeave = false; onDone() }) { Text("Leave", color = Night.muted) } },
     )
     val known = remember(state.pathDone) { Path.known(state, pack) }
-    Column(Modifier.fillMaxSize().readable().padding(horizontal = screenGutter())) {
-        SubHeader(pack.title, { if (stage == Stage.DONE || startAtConvo) onDone() else confirmLeave = true }, zh = pack.zh + " · " + when (stage) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().readable().padding(horizontal = screenGutter())) {
+        SubHeader(pack.title, { if (stage == Stage.DONE || startAtConvo || stage == Stage.LEARN) onDone() else confirmLeave = true }, zh = pack.zh + " · " + when (stage) {
             Stage.LEARN -> "1 hear and say"; Stage.RECALL -> "2 from memory"; Stage.TALK -> "3 conversation"; Stage.DONE -> "done"
         }, handleBack = false) {
             if (stage != Stage.DONE) TextButton(onClick = { whisper = !whisper }) { Text(if (whisper) "🤫 Quiet" else "🎤 Out loud", color = if (whisper) Night.violet else Night.muted) }

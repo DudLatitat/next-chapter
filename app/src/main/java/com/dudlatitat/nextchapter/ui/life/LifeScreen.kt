@@ -36,6 +36,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import com.dudlatitat.nextchapter.data.CheckIn
 import com.dudlatitat.nextchapter.data.Routine
+import com.dudlatitat.nextchapter.ui.components.Centered
+import com.dudlatitat.nextchapter.ui.components.FullBleedHero
 import com.dudlatitat.nextchapter.ui.components.GlassCard
 import com.dudlatitat.nextchapter.ui.components.HeaderCircleButton
 import com.dudlatitat.nextchapter.ui.components.LocalAppNav
@@ -98,6 +100,8 @@ import com.dudlatitat.nextchapter.ui.components.Bar
 import com.dudlatitat.nextchapter.ui.components.ColorTile
 import com.dudlatitat.nextchapter.ui.components.Fact
 import com.dudlatitat.nextchapter.ui.components.FocusMode
+import com.dudlatitat.nextchapter.ui.components.Centered
+import com.dudlatitat.nextchapter.ui.components.FullBleedHero
 import com.dudlatitat.nextchapter.ui.components.GlassCard
 import com.dudlatitat.nextchapter.ui.components.Glyph
 import com.dudlatitat.nextchapter.ui.components.GoChip
@@ -141,9 +145,15 @@ fun LifeScreen(
 ) {
     val pageState = rememberSaveable { mutableStateOf<String?>(null) }
     var page by pageState
+    var subTab by rememberSaveable { mutableIntStateOf(0) } // 0 = A+ Exam, 1 = Body, 2 = Routine
     var fromOutside by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(startAPlus) { if (startAPlus) { page = "aplus"; fromOutside = true; onStarted() } }
-    LaunchedEffect(startPage) { if (startPage != null) { page = startPage.takeIf { it != "timer" }; onPageStarted() } }
+    LaunchedEffect(startPage) {
+        if (startPage != null) {
+            if (startPage == "timer") { subTab = 0; page = null } else { page = startPage }
+            onPageStarted()
+        }
+    }
     var last by remember { mutableStateOf(page) }
     LaunchedEffect(page) {
         if (page == null && last != null && fromOutside) { fromOutside = false; onLeave() }
@@ -159,20 +169,25 @@ fun LifeScreen(
                 val person = state.people.firstOrNull { it.id == p.removePrefix("person:") }
                 if (person != null) PersonScreen(state, person, vm, onBack = { page = null }) else LaunchedEffect(Unit) { page = null }
             }
-            else -> LifeHome(state, vm, pageState)
+            else -> LifeHome(state, vm, pageState, subTab = subTab, onSubTab = { subTab = it })
         }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun LifeHome(state: AppState, vm: MainViewModel, pageState: MutableState<String?>) {
+private fun LifeHome(
+    state: AppState,
+    vm: MainViewModel,
+    pageState: MutableState<String?>,
+    subTab: Int,
+    onSubTab: (Int) -> Unit,
+) {
     var page by pageState
     var pickingExam by remember { mutableStateOf(false) }
     var passingExam by remember { mutableStateOf(false) }
     var bodyOpen by remember { mutableStateOf(false) }
     var winsOpen by remember { mutableStateOf(false) }
-    var subTab by rememberSaveable { mutableIntStateOf(0) } // 0 = A+ Exam, 1 = Body, 2 = Routine & Career
     var selectedDayIdx by rememberSaveable { mutableIntStateOf(LocalDate.now().dayOfWeek.value - 1) }
     val wide = isWide()
     val nav = LocalAppNav.current
@@ -180,323 +195,315 @@ private fun LifeHome(state: AppState, vm: MainViewModel, pageState: MutableState
     val haptic = rememberHaptic()
     val day = today()
 
-    val startJob: (RoutineDay) -> Unit = { job ->
-        when (job.kind) {
-            "aplus" -> page = "test"
-            "aplus-review" -> page = "aplus"
-            else -> if (state.timerStart == null) vm.startTimer(if (job.kind == "chinese") "Chinese" else "Other")
-        }
-    }
-
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = screenGutter(),
-            end = screenGutter(),
-            top = Space.m,
-            bottom = if (wide) Space.xl else Space.dockClear,
-        ),
+        contentPadding = PaddingValues(bottom = if (wide) Space.xl else Space.dockClear),
         verticalArrangement = Arrangement.spacedBy(Space.card),
     ) {
-        // Clean Life OS Header
+        // Full-Bleed Royal Violet Life OS Hero + Integrated 3-Workspace Switcher
         item {
             val readyPct = APlus.readyPct(state)
             val latestW = Body.latest(state.weights)
             val weekStreak = Routine.streak(state.routineChecks, day)
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Life OS", style = MaterialTheme.typography.headlineLarge, color = Night.ink)
-                    Text(
-                        "A+ $readyPct%" +
-                            (latestW?.let { " · ${Body.lbs(it.lb)} lb" } ?: "") +
-                            (if (weekStreak > 0) " · ${weekStreak}d routine" else ""),
-                        style = MonoStyle.copy(fontSize = 12.sp),
-                        color = Night.violet,
-                    )
-                }
-                HeaderCircleButton(nav.openSearch) { Icon(Icons.Rounded.Search, "Search", tint = Night.ink) }
-                Spacer(Modifier.width(Space.s))
-                HeaderCircleButton(nav.openSettings) { Icon(Icons.Rounded.Settings, "Settings", tint = Night.ink) }
-            }
-        }
-
-        // 3-Workspace Segmented Rail: A+ Exam | Body | Routine
-        item {
-            val tabs = listOf("A+ Exam", "Body", "Routine")
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(CircleShape)
-                    .background(Night.card)
-                    .border(1.dp, Night.outline.copy(alpha = 0.65f), CircleShape)
-                    .padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                tabs.forEachIndexed { idx, label ->
-                    val active = subTab == idx
-                    val col = when (idx) {
-                        0 -> Night.violet
-                        1 -> Night.mint
-                        else -> Night.rose
-                    }
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .clip(CircleShape)
-                            .background(if (active) col else Color.Transparent)
-                            .pressClick { subTab = idx }
-                            .padding(vertical = 10.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
+            FullBleedHero(colors = listOf(Color(0xFF5B45DE), Color(0xFF7E3BD4), Color(0xFFB3388A))) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Life OS", style = MaterialTheme.typography.headlineLarge, color = Color.White)
                         Text(
-                            label,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = if (active) (if (idx == 1 && !Night.isLight) Night.onSun else Color.White) else Night.muted,
-                            maxLines = 1,
+                            "A+ $readyPct%" +
+                                (latestW?.let { " · ${Body.lbs(it.lb)} lb" } ?: "") +
+                                (if (weekStreak > 0) " · ${weekStreak}d routine" else ""),
+                            style = MonoStyle.copy(fontSize = 12.sp),
+                            color = Color(0xFFFFE599),
                         )
+                    }
+                    HeaderCircleButton(nav.openSearch, onColor = true) { Icon(Icons.Rounded.Search, "Search", tint = Color.White) }
+                    Spacer(Modifier.width(Space.s))
+                    HeaderCircleButton(nav.openSettings, onColor = true) { Icon(Icons.Rounded.Settings, "Settings", tint = Color.White) }
+                }
+
+                Spacer(Modifier.height(Space.l))
+
+                val tabs = listOf("A+ Exam", "Body", "Routine")
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.24f))
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    tabs.forEachIndexed { idx, label ->
+                        val active = subTab == idx
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .clip(CircleShape)
+                                .background(if (active) Color.White else Color.Transparent)
+                                .pressClick { onSubTab(idx) }
+                                .padding(vertical = 10.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                label,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (active) Color(0xFF3A1E85) else Color.White.copy(alpha = 0.86f),
+                                maxLines = 1,
+                            )
+                        }
                     }
                 }
             }
         }
 
         when (subTab) {
-            // WORKSPACE 1: A+ EXAM STUDIO + FOCUS POD
+            // WORKSPACE 1: A+ EXAM STUDIO + FOCUS POD (zero duplicate legacy APlusCard!)
             0 -> {
                 item {
-                    val readyPct = APlus.readyPct(state)
-                    val examDays = daysUntil(APlus.examDate(state))
-                    val queueSize = APlus.queue(state).size
-                    val shape = RoundedCornerShape(Radius.xl)
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(shape)
-                            .background(Brush.linearGradient(listOf(Night.violet.copy(alpha = 0.30f), Night.skyEnd.copy(alpha = 0.16f), Night.card)))
-                            .border(1.dp, Night.violet.copy(alpha = 0.44f), shape)
-                            .padding(Space.x),
-                        verticalArrangement = Arrangement.spacedBy(Space.m),
-                    ) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(APlus.examName(state), style = MaterialTheme.typography.labelMedium, color = Night.violet)
-                                Text("$readyPct% ready", style = MonoStyle.copy(fontSize = 30.sp, fontWeight = FontWeight.Black), color = Night.ink)
-                                Text(
-                                    (examDays?.takeIf { it >= 0 }?.let { "Exam in ${it}d · " } ?: "") +
-                                        if (queueSize == 0) "All cards caught up ✓" else "$queueSize cards due",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = Night.muted,
-                                )
-                            }
-                            Box(
-                                Modifier
-                                    .clip(CircleShape)
-                                    .background(Night.ctaBrush)
-                                    .pressClick { page = "aplus" }
-                                    .padding(horizontal = Space.l, vertical = 11.dp),
-                            ) {
-                                Text("Study", style = MaterialTheme.typography.labelLarge, color = if (Night.isLight) Color.White else Night.onSun)
-                            }
-                        }
-
-                        val planNav = LocalPlanNav.current
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-                            Box(
-                                Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(Radius.lg))
-                                    .background(Night.cardHigh)
-                                    .border(1.dp, Night.outline.copy(alpha = 0.6f), RoundedCornerShape(Radius.lg))
-                                    .pressClick { page = "test" }
-                                    .padding(vertical = 12.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text("20-Q Mock Exam", style = MaterialTheme.typography.labelLarge, color = Night.ink)
-                            }
-                            Box(
-                                Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(Radius.lg))
-                                    .background(Night.cardHigh)
-                                    .border(1.dp, Night.outline.copy(alpha = 0.6f), RoundedCornerShape(Radius.lg))
-                                    .pressClick {
-                                        DriveService.preferKind = "aplus"
-                                        planNav(DayPlan.Item(DayPlan.Kind.PLAY, "Drive", "", false, tool = "drive"))
+                    Centered(if (wide) 980.dp else 760.dp) {
+                        Column(Modifier.padding(horizontal = screenGutter()), verticalArrangement = Arrangement.spacedBy(Space.card)) {
+                            val readyPct = APlus.readyPct(state)
+                            val examDays = daysUntil(APlus.examDate(state))
+                            val queueSize = APlus.queue(state).size
+                            GlassCard {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(APlus.examName(state), style = MaterialTheme.typography.labelMedium, color = Night.violet)
+                                        Text("$readyPct% ready", style = MonoStyle.copy(fontSize = 30.sp, fontWeight = FontWeight.Black), color = Night.ink)
+                                        Text(
+                                            (examDays?.takeIf { it >= 0 }?.let { "Exam in ${it}d · " } ?: "") +
+                                                if (queueSize == 0) "All cards caught up ✓" else "$queueSize cards due",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = Night.muted,
+                                        )
                                     }
-                                    .padding(vertical = 12.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text("A+ by ear", style = MaterialTheme.typography.labelLarge, color = Night.ink)
-                            }
-                        }
-                    }
-                }
-
-                // Visual Domain Strength Bars always clear at a glance
-                item {
-                    val strength = APlus.strength(state)
-                    val weakest = APlus.weakest(state)
-                    GlassCard {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text("Exam Domains", style = MaterialTheme.typography.titleSmall, color = Night.ink)
-                            TextButton(onClick = { pickingExam = true }) {
-                                Text(if (APlus.examDate(state) == null) "Set date" else "Change date", color = Night.violet)
-                            }
-                        }
-                        Spacer(Modifier.height(Space.xs))
-                        APlus.domains(state).forEach { (d, meta) ->
-                            val s0 = strength[d] ?: 0f
-                            val isWeak = d == weakest
-                            val col = if (isWeak) Night.coral else Night.jade
-                            Column(Modifier.padding(vertical = 5.dp)) {
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text(meta.first, style = MaterialTheme.typography.bodyMedium, color = Night.ink)
-                                    Text("${(s0 * 100).toInt()}%", style = MonoStyle.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold), color = col)
+                                    Box(
+                                        Modifier
+                                            .clip(CircleShape)
+                                            .background(Night.ctaBrush)
+                                            .pressClick { page = "aplus" }
+                                            .padding(horizontal = Space.l, vertical = 11.dp),
+                                    ) {
+                                        Text("Study", style = MaterialTheme.typography.labelLarge, color = if (Night.isLight) Color.White else Night.onSun)
+                                    }
                                 }
-                                Spacer(Modifier.height(4.dp))
-                                Bar(s0, col)
+
+                                val planNav = LocalPlanNav.current
+                                Spacer(Modifier.height(Space.m))
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                                    Box(
+                                        Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(Radius.lg))
+                                            .background(Night.cardHigh)
+                                            .border(1.dp, Night.outline.copy(alpha = 0.6f), RoundedCornerShape(Radius.lg))
+                                            .pressClick { page = "test" }
+                                            .padding(vertical = 12.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text("20-Q Mock Exam", style = MaterialTheme.typography.labelLarge, color = Night.ink)
+                                    }
+                                    Box(
+                                        Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(Radius.lg))
+                                            .background(Night.cardHigh)
+                                            .border(1.dp, Night.outline.copy(alpha = 0.6f), RoundedCornerShape(Radius.lg))
+                                            .pressClick {
+                                                DriveService.preferKind = "aplus"
+                                                planNav(DayPlan.Item(DayPlan.Kind.PLAY, "Drive", "", false, tool = "drive"))
+                                            }
+                                            .padding(vertical = 12.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text("A+ by ear", style = MaterialTheme.typography.labelLarge, color = Night.ink)
+                                    }
+                                }
                             }
+
+                            // Visual Domain Strength Bars + Daily Goal Stepper
+                            val strength = APlus.strength(state)
+                            val weakest = APlus.weakest(state)
+                            GlassCard {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Text("Exam Domains", style = MaterialTheme.typography.titleSmall, color = Night.ink)
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        if (examDays != null && examDays <= 0) {
+                                            TextButton(onClick = { passingExam = true }) { Text("I passed", color = Night.jade) }
+                                        }
+                                        TextButton(onClick = { pickingExam = true }) {
+                                            Text(if (APlus.examDate(state) == null) "Set date" else "Change date", color = Night.violet)
+                                        }
+                                    }
+                                }
+                                APlus.domains(state).forEach { (d, meta) ->
+                                    val s0 = strength[d] ?: 0f
+                                    val isWeak = d == weakest
+                                    val col = if (isWeak) Night.coral else Night.jade
+                                    Column(Modifier.padding(vertical = 5.dp)) {
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                            Text(meta.first, style = MaterialTheme.typography.bodyMedium, color = Night.ink)
+                                            Text("${(s0 * 100).toInt()}%", style = MonoStyle.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold), color = col)
+                                        }
+                                        Spacer(Modifier.height(4.dp))
+                                        Bar(s0, col)
+                                    }
+                                }
+                                Spacer(Modifier.height(Space.xs))
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("New A+ cards/day: ${state.aplusPerDay}", style = MaterialTheme.typography.bodySmall, color = Night.muted, modifier = Modifier.weight(1f))
+                                    TextButton(onClick = { vm.setAPlusPerDay(state.aplusPerDay - 2) }) { Text("−", color = Night.muted) }
+                                    TextButton(onClick = { vm.setAPlusPerDay(state.aplusPerDay + 2) }) { Text("+", color = Night.violet) }
+                                }
+                            }
+
+                            StudyTimer(state, vm)
                         }
                     }
-                }
-
-                // Focus Study Timer Pod
-                item { StudyTimer(state, vm) }
-                item {
-                    APlusCard(state, vm, onStart = { page = "aplus" }, onPickExam = { pickingExam = true }, onTest = { page = "test" }, onPassed = { passingExam = true })
                 }
             }
 
-            // WORKSPACE 2: LIVE INLINE BODY STUDIO (Instant +100/+250/+500 & Weigh-In Stepper!)
+            // WORKSPACE 2: LIVE INLINE BODY STUDIO (Local draft weigh-in stepper + instant calories!)
             1 -> {
                 item {
-                    val latest = Body.latest(state.weights)
-                    val eaten = Body.caloriesOn(state.calorieAdds, day)
-                    val goal = state.calorieTarget
-                    val pct = if (goal > 0) (eaten / goal.toFloat()).coerceIn(0f, 1f) else 0f
-                    val weekDiff = Body.weekChange(state.weights)
+                    Centered(if (wide) 980.dp else 760.dp) {
+                        Column(Modifier.padding(horizontal = screenGutter()), verticalArrangement = Arrangement.spacedBy(Space.card)) {
+                            val latest = Body.latest(state.weights)
+                            val eaten = Body.caloriesOn(state.calorieAdds, day)
+                            val goal = state.calorieTarget
+                            val pct = if (goal > 0) (eaten / goal.toFloat()).coerceIn(0f, 1f) else 0f
+                            val weekDiff = Body.weekChange(state.weights)
 
-                    ColorTile(Night.mint) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
-                            Column {
-                                Text("Calories today", style = MaterialTheme.typography.labelMedium, color = Night.mint)
-                                Text(Body.cal(eaten), style = MonoStyle.copy(fontSize = 34.sp, fontWeight = FontWeight.Black), color = Night.ink)
-                                Text(
-                                    if (goal > 0) {
-                                        if (eaten <= goal) "${Body.cal(goal - eaten)} left of ${Body.cal(goal)}"
-                                        else "${Body.cal(eaten - goal)} over ${Body.cal(goal)}"
-                                    } else "Tap Full log to set daily target",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = Night.muted,
-                                )
-                            }
-                            Column(horizontalAlignment = Alignment.End) {
-                                Text("Weight", style = MaterialTheme.typography.labelMedium, color = Night.muted)
-                                Text(
-                                    latest?.let { "${Body.lbs(it.lb)} lb" } ?: "—",
-                                    style = MonoStyle.copy(fontSize = 22.sp, fontWeight = FontWeight.Black),
-                                    color = Night.ink,
-                                )
-                                weekDiff?.let { c ->
-                                    Text(
-                                        if (c < -0.05) "↓ ${Body.lbs(-c)} this wk" else if (c > 0.05) "↑ ${Body.lbs(c)} this wk" else "Steady",
-                                        style = MonoStyle.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold),
-                                        color = if (c < -0.05) Night.jade else Night.muted,
-                                    )
-                                }
-                            }
-                        }
-
-                        if (goal > 0) {
-                            Spacer(Modifier.height(Space.m))
-                            Box(Modifier.fillMaxWidth().height(10.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.22f))) {
-                                Box(
-                                    Modifier
-                                        .fillMaxWidth(pct)
-                                        .height(10.dp)
-                                        .clip(CircleShape)
-                                        .background(
-                                            if (eaten > goal) Brush.horizontalGradient(listOf(Night.sun, Night.coral))
-                                            else Brush.horizontalGradient(listOf(Night.jade, Night.sun)),
-                                        ),
-                                )
-                            }
-                        }
-
-                        Spacer(Modifier.height(Space.l))
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-                            listOf(100, 250, 500).forEach { amt ->
-                                Box(
-                                    Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(Radius.lg))
-                                        .background(Night.cardHigh)
-                                        .border(1.dp, Night.mint.copy(alpha = 0.45f), RoundedCornerShape(Radius.lg))
-                                        .pressClick {
-                                            haptic(HapticKind.Success)
-                                            vm.addCalories(amt)
-                                            feedback?.showUndo("+$amt cal logged") { vm.undoCalories() }
+                            GlassCard {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
+                                    Column {
+                                        Text("Calories today", style = MaterialTheme.typography.labelMedium, color = Night.mint)
+                                        Text(Body.cal(eaten), style = MonoStyle.copy(fontSize = 34.sp, fontWeight = FontWeight.Black), color = Night.ink)
+                                        Text(
+                                            if (goal > 0) {
+                                                if (eaten <= goal) "${Body.cal(goal - eaten)} left of ${Body.cal(goal)}"
+                                                else "${Body.cal(eaten - goal)} over ${Body.cal(goal)}"
+                                            } else "Tap Full log to set daily target",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = Night.muted,
+                                        )
+                                    }
+                                    Column(horizontalAlignment = Alignment.End) {
+                                        Text("Weight", style = MaterialTheme.typography.labelMedium, color = Night.muted)
+                                        Text(
+                                            latest?.let { "${Body.lbs(it.lb)} lb" } ?: "—",
+                                            style = MonoStyle.copy(fontSize = 22.sp, fontWeight = FontWeight.Black),
+                                            color = Night.ink,
+                                        )
+                                        weekDiff?.let { c ->
+                                            Text(
+                                                if (c < -0.05) "↓ ${Body.lbs(-c)} this wk" else if (c > 0.05) "↑ ${Body.lbs(c)} this wk" else "Steady",
+                                                style = MonoStyle.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold),
+                                                color = if (c < -0.05) Night.jade else Night.muted,
+                                            )
                                         }
-                                        .padding(vertical = 13.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text("+$amt", style = MonoStyle.copy(fontSize = 14.sp, fontWeight = FontWeight.Black), color = Night.ink)
+                                    }
+                                }
+
+                                if (goal > 0) {
+                                    Spacer(Modifier.height(Space.m))
+                                    Box(Modifier.fillMaxWidth().height(10.dp).clip(CircleShape).background(Night.outline.copy(alpha = 0.35f))) {
+                                        Box(
+                                            Modifier
+                                                .fillMaxWidth(pct)
+                                                .height(10.dp)
+                                                .clip(CircleShape)
+                                                .background(
+                                                    if (eaten > goal) Brush.horizontalGradient(listOf(Night.sun, Night.coral))
+                                                    else Brush.horizontalGradient(listOf(Night.jade, Night.sun)),
+                                                ),
+                                        )
+                                    }
+                                }
+
+                                Spacer(Modifier.height(Space.l))
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                                    listOf(100, 250, 500).forEach { amt ->
+                                        Box(
+                                            Modifier
+                                                .weight(1f)
+                                                .clip(RoundedCornerShape(Radius.lg))
+                                                .background(Night.cardHigh)
+                                                .border(1.dp, Night.mint.copy(alpha = 0.45f), RoundedCornerShape(Radius.lg))
+                                                .pressClick {
+                                                    haptic(HapticKind.Success)
+                                                    vm.addCalories(amt)
+                                                    feedback?.showUndo("+$amt cal logged") { vm.undoCalories() }
+                                                }
+                                                .padding(vertical = 13.dp),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Text("+$amt", style = MonoStyle.copy(fontSize = 14.sp, fontWeight = FontWeight.Black), color = Night.ink)
+                                        }
+                                    }
+                                }
+                                if (eaten > 0) {
+                                    Spacer(Modifier.height(Space.xs))
+                                    TextButton(onClick = { vm.undoCalories() }) {
+                                        Text("Undo last calorie add", color = Night.muted)
+                                    }
                                 }
                             }
-                        }
-                        if (eaten > 0) {
-                            Spacer(Modifier.height(Space.xs))
-                            TextButton(onClick = { vm.undoCalories() }) {
-                                Text("Undo last calorie add", color = Night.muted)
-                            }
-                        }
-                    }
-                }
 
-                // Instant Weigh-In Stepper Card
-                item {
-                    val latest = Body.latest(state.weights)
-                    val curLb = latest?.lb ?: 180.0
-                    GlassCard {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text("Quick weigh-in", style = MaterialTheme.typography.labelMedium, color = Night.muted)
-                                Text(
-                                    "${Body.lbs(curLb)} lb" + (state.goalWeight?.let { "  → ${Body.lbs(it)} lb" } ?: ""),
-                                    style = MonoStyle.copy(fontSize = 20.sp, fontWeight = FontWeight.Black),
-                                    color = Night.ink,
-                                )
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-                                Box(
-                                    Modifier
-                                        .size(44.dp)
-                                        .clip(CircleShape)
-                                        .background(Night.cardHigh)
-                                        .border(1.dp, Night.outline, CircleShape)
-                                        .pressClick {
-                                            val next = ((curLb - 0.2) * 10.0).roundToInt() / 10.0
-                                            vm.logWeight(next)
-                                            feedback?.show("Logged ${Body.lbs(next)} lb")
-                                        },
-                                    contentAlignment = Alignment.Center,
-                                ) { Text("−", style = MaterialTheme.typography.titleLarge, color = Night.ink) }
-                                Box(
-                                    Modifier
-                                        .size(44.dp)
-                                        .clip(CircleShape)
-                                        .background(Night.cardHigh)
-                                        .border(1.dp, Night.outline, CircleShape)
-                                        .pressClick {
-                                            val next = ((curLb + 0.2) * 10.0).roundToInt() / 10.0
-                                            vm.logWeight(next)
-                                            feedback?.show("Logged ${Body.lbs(next)} lb")
-                                        },
-                                    contentAlignment = Alignment.Center,
-                                ) { Text("+", style = MaterialTheme.typography.titleLarge, color = Night.ink) }
+                            // Local-Draft Weigh-In Stepper (zero DB/snackbar spam!)
+                            val savedLb = latest?.lb ?: 180.0
+                            var draftLb by remember(savedLb) { mutableStateOf(savedLb) }
+                            val dirty = kotlin.math.abs(draftLb - savedLb) >= 0.05 || latest?.day != day
+                            GlassCard {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text("Quick weigh-in", style = MaterialTheme.typography.labelMedium, color = Night.muted)
+                                        Text(
+                                            "${Body.lbs(draftLb)} lb" + (state.goalWeight?.let { "  → ${Body.lbs(it)} lb" } ?: ""),
+                                            style = MonoStyle.copy(fontSize = 20.sp, fontWeight = FontWeight.Black),
+                                            color = Night.ink,
+                                        )
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(Space.xs), verticalAlignment = Alignment.CenterVertically) {
+                                        Box(
+                                            Modifier
+                                                .size(42.dp)
+                                                .clip(CircleShape)
+                                                .background(Night.cardHigh)
+                                                .border(1.dp, Night.outline, CircleShape)
+                                                .pressClick { draftLb = ((draftLb - 0.2) * 10.0).roundToInt() / 10.0 },
+                                            contentAlignment = Alignment.Center,
+                                        ) { Text("−", style = MaterialTheme.typography.titleLarge, color = Night.ink) }
+                                        Box(
+                                            Modifier
+                                                .size(42.dp)
+                                                .clip(CircleShape)
+                                                .background(Night.cardHigh)
+                                                .border(1.dp, Night.outline, CircleShape)
+                                                .pressClick { draftLb = ((draftLb + 0.2) * 10.0).roundToInt() / 10.0 },
+                                            contentAlignment = Alignment.Center,
+                                        ) { Text("+", style = MaterialTheme.typography.titleLarge, color = Night.ink) }
+                                        if (dirty) {
+                                            Box(
+                                                Modifier
+                                                    .clip(CircleShape)
+                                                    .background(Night.mint)
+                                                    .pressClick {
+                                                        haptic(HapticKind.Success)
+                                                        vm.logWeight(draftLb)
+                                                        feedback?.show("Saved ${Body.lbs(draftLb)} lb")
+                                                    }
+                                                    .padding(horizontal = Space.m, vertical = 10.dp),
+                                            ) {
+                                                Text("Save", style = MaterialTheme.typography.labelLarge, color = if (Night.isLight) Color.White else Night.onSun)
+                                            }
+                                        }
+                                    }
+                                }
+                                Spacer(Modifier.height(Space.m))
+                                SecondaryButton("Charts, 60-day history & goals →", onClick = { bodyOpen = true }, modifier = Modifier.fillMaxWidth(), color = Night.mint)
                             }
                         }
-                        Spacer(Modifier.height(Space.m))
-                        SecondaryButton("Charts, 60-day history & goals →", onClick = { bodyOpen = true }, modifier = Modifier.fillMaxWidth(), color = Night.mint)
                     }
                 }
             }
@@ -504,104 +511,106 @@ private fun LifeHome(state: AppState, vm: MainViewModel, pageState: MutableState
             // WORKSPACE 3: INTERACTIVE 7-DAY ROUTINE & CAREER
             else -> {
                 item {
-                    val todayDate = LocalDate.now()
-                    val monday = todayDate.with(DayOfWeek.MONDAY)
-                    val letters = listOf("M", "T", "W", "T", "F", "S", "S")
-                    val selDate = monday.plusDays(selectedDayIdx.toLong())
-                    val selJob = Routine.jobOn(state, selDate)
-                    val isToday = selDate == todayDate
+                    Centered(if (wide) 980.dp else 760.dp) {
+                        Column(Modifier.padding(horizontal = screenGutter()), verticalArrangement = Arrangement.spacedBy(Space.card)) {
+                            val todayDate = LocalDate.now()
+                            val monday = todayDate.with(DayOfWeek.MONDAY)
+                            val letters = listOf("M", "T", "W", "T", "F", "S", "S")
+                            val selDate = monday.plusDays(selectedDayIdx.toLong())
+                            val selJob = Routine.jobOn(state, selDate)
+                            val isToday = selDate == todayDate
 
-                    GlassCard {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            for (i in 0..6) {
-                                val d = monday.plusDays(i.toLong())
-                                val ep = d.toEpochDay()
-                                val ck = Routine.checkFor(state.routineChecks, ep)
-                                val done = ck == CheckIn.DONE || ck == CheckIn.MINIMUM
-                                val selected = i == selectedDayIdx
-                                Box(
-                                    Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(
-                                            when {
-                                                selected -> Night.violet
-                                                done -> Night.jade.copy(alpha = 0.24f)
-                                                else -> Night.cardHigh
-                                            },
-                                        )
-                                        .border(
-                                            1.dp,
-                                            if (selected) Night.violet else if (done) Night.jade.copy(alpha = 0.5f) else Night.outline.copy(alpha = 0.4f),
-                                            RoundedCornerShape(14.dp),
-                                        )
-                                        .pressClick { selectedDayIdx = i }
-                                        .padding(vertical = 10.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
+                            GlassCard {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    for (i in 0..6) {
+                                        val d = monday.plusDays(i.toLong())
+                                        val ep = d.toEpochDay()
+                                        val ck = Routine.checkFor(state.routineChecks, ep)
+                                        val done = ck == CheckIn.DONE || ck == CheckIn.MINIMUM
+                                        val selected = i == selectedDayIdx
+                                        Box(
+                                            Modifier
+                                                .weight(1f)
+                                                .clip(RoundedCornerShape(14.dp))
+                                                .background(
+                                                    when {
+                                                        selected -> Night.violet
+                                                        done -> Night.jade.copy(alpha = 0.22f)
+                                                        else -> Night.cardHigh
+                                                    },
+                                                )
+                                                .border(
+                                                    1.dp,
+                                                    if (selected) Night.violet else if (done) Night.jade.copy(alpha = 0.5f) else Night.outline.copy(alpha = 0.4f),
+                                                    RoundedCornerShape(14.dp),
+                                                )
+                                                .pressClick { selectedDayIdx = i }
+                                                .padding(vertical = 10.dp),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Text(
+                                                if (done && !selected) "✓" else letters[i],
+                                                style = MonoStyle.copy(fontSize = 12.sp, fontWeight = FontWeight.Black),
+                                                color = if (selected) Color.White else if (done) Night.jade else Night.ink,
+                                            )
+                                        }
+                                    }
+                                }
+
+                                Spacer(Modifier.height(Space.m))
+                                ColorTile(Night.violet) {
                                     Text(
-                                        if (done && !selected) "✓" else letters[i],
-                                        style = MonoStyle.copy(fontSize = 12.sp, fontWeight = FontWeight.Black),
-                                        color = if (selected) Color.White else if (done) Night.jade else Night.ink,
+                                        if (isToday) "Tonight's focus" else selDate.dayOfWeek.name.lowercase().replaceFirstChar { it.uppercase() },
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = Night.violet,
                                     )
+                                    Text(Routine.text(selJob.task, state.herName), style = MaterialTheme.typography.titleLarge, color = Night.ink)
+                                    Text(selJob.firstStep.ifBlank { selJob.minimum }, style = MaterialTheme.typography.bodySmall, color = Night.muted)
+                                    Spacer(Modifier.height(Space.m))
+                                    if (isToday) {
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                                            PrimaryButton("Mark done", onClick = { vm.checkIn(CheckIn.DONE); feedback?.show("Tonight done ✓") }, modifier = Modifier.weight(1f))
+                                            SecondaryButton("Min", onClick = { vm.checkIn(CheckIn.MINIMUM); feedback?.show("Minimum done ✓") }, color = Night.jade)
+                                        }
+                                    } else {
+                                        SecondaryButton("Edit weekly routine →", onClick = { page = "routine" }, modifier = Modifier.fillMaxWidth(), color = Night.violet)
+                                    }
                                 }
                             }
-                        }
 
-                        Spacer(Modifier.height(Space.m))
-                        ColorTile(Night.violet) {
-                            Text(
-                                if (isToday) "Tonight's focus" else selDate.dayOfWeek.name.lowercase().replaceFirstChar { it.uppercase() },
-                                style = MaterialTheme.typography.labelMedium,
-                                color = Night.violet,
-                            )
-                            Text(Routine.text(selJob.task, state.herName), style = MaterialTheme.typography.titleLarge, color = Night.ink)
-                            Text(selJob.firstStep.ifBlank { selJob.minimum }, style = MaterialTheme.typography.bodySmall, color = Night.muted)
-                            Spacer(Modifier.height(Space.m))
-                            if (isToday) {
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-                                    PrimaryButton("Mark done", onClick = { vm.checkIn(CheckIn.DONE); feedback?.show("Tonight done ✓") }, modifier = Modifier.weight(1f))
-                                    SecondaryButton("Min", onClick = { vm.checkIn(CheckIn.MINIMUM); feedback?.show("Minimum done ✓") }, color = Night.jade)
-                                }
-                            } else {
-                                SecondaryButton("Edit weekly routine →", onClick = { page = "routine" }, modifier = Modifier.fillMaxWidth(), color = Night.violet)
+                            ListGroup {
+                                ListRow(
+                                    "Full weekly routine",
+                                    subtitle = "Edit days, anchors & days off",
+                                    leading = { IconBadge("🌙", Night.violet) },
+                                    onClick = { page = "routine" },
+                                )
+                                val next = Career.next(state)?.let { it.copy(status = Career.effective(state, it)) }
+                                ListRow(
+                                    "Career & Certifications",
+                                    subtitle = next?.let { "Next: ${it.name.substringBefore(" (")} · ${it.status}" } ?: "Certs, classes & job postings",
+                                    leading = { IconBadge(Glyph.CAREER) },
+                                    onClick = { page = "career" },
+                                )
+                                val planNav = LocalPlanNav.current
+                                val prayed = state.prayedDays.count { it in (today() - 6)..today() }
+                                ListRow(
+                                    "Faith & Prayer ladder",
+                                    subtitle = (if (prayed > 0) "Prayed $prayed of last 7 days · " else "") + "learn by heart",
+                                    leading = { IconBadge(Glyph.FAITH) },
+                                    onClick = { planNav(DayPlan.Item(DayPlan.Kind.PLAY, "Prayer", "", false, tool = "prayer")) },
+                                )
+                                val all = Milestones.all(state)
+                                val nextWin = all.firstOrNull { !it.done }
+                                ListRow(
+                                    "Milestones & Wins",
+                                    subtitle = "${all.count { it.done }} unlocked" + (nextWin?.let { " · next: ${it.title}" } ?: ""),
+                                    divider = false,
+                                    leading = { IconBadge(Glyph.WINS) },
+                                    onClick = { winsOpen = true },
+                                )
                             }
                         }
-                    }
-                }
-
-                item {
-                    ListGroup {
-                        ListRow(
-                            "Full weekly routine",
-                            subtitle = "Edit days, anchors & days off",
-                            leading = { IconBadge("🌙", Night.violet) },
-                            onClick = { page = "routine" },
-                        )
-                        val next = Career.next(state)?.let { it.copy(status = Career.effective(state, it)) }
-                        ListRow(
-                            "Career & Certifications",
-                            subtitle = next?.let { "Next: ${it.name.substringBefore(" (")} · ${it.status}" } ?: "Certs, classes & job postings",
-                            leading = { IconBadge(Glyph.CAREER) },
-                            onClick = { page = "career" },
-                        )
-                        val planNav = LocalPlanNav.current
-                        val prayed = state.prayedDays.count { it in (today() - 6)..today() }
-                        ListRow(
-                            "Faith & Prayer ladder",
-                            subtitle = (if (prayed > 0) "Prayed $prayed of last 7 days · " else "") + "learn by heart",
-                            leading = { IconBadge(Glyph.FAITH) },
-                            onClick = { planNav(DayPlan.Item(DayPlan.Kind.PLAY, "Prayer", "", false, tool = "prayer")) },
-                        )
-                        val all = Milestones.all(state)
-                        val nextWin = all.firstOrNull { !it.done }
-                        ListRow(
-                            "Milestones & Wins",
-                            subtitle = "${all.count { it.done }} unlocked" + (nextWin?.let { " · next: ${it.title}" } ?: ""),
-                            divider = false,
-                            leading = { IconBadge(Glyph.WINS) },
-                            onClick = { winsOpen = true },
-                        )
                     }
                 }
             }

@@ -1,11 +1,12 @@
 package com.dudlatitat.nextchapter.ui.move
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import com.dudlatitat.nextchapter.ui.components.FullBleedHero
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -154,31 +155,25 @@ private fun MoveHome(state: AppState, vm: MainViewModel, pageState: MutableState
 
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = screenGutter(),
-            end = screenGutter(),
-            top = Space.m,
-            bottom = if (wide) Space.xl else Space.dockClear,
-        ),
+        contentPadding = PaddingValues(bottom = if (wide) Space.xl else Space.dockClear),
         verticalArrangement = Arrangement.spacedBy(Space.card),
     ) {
-        // Clean Header
+        // Full-Bleed Magenta-Indigo Boarding Stage + True 3D Spring-Flipping Boarding Pass
         item {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Chengdu Move", style = MaterialTheme.typography.headlineLarge, color = Night.ink)
-                    val target = state.herCity.trim().ifEmpty { "Chengdu · 成都" }
-                    Text(target, style = MonoStyle.copy(fontSize = 12.sp), color = Night.rose)
+            FullBleedHero(colors = listOf(Color(0xFFC72B6B), Color(0xFF7B33C9), Color(0xFF2E3FA8))) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Chengdu Move", style = MaterialTheme.typography.headlineLarge, color = Color.White)
+                        val target = state.herCity.trim().ifEmpty { "Chengdu · 成都" }
+                        Text(target, style = MonoStyle.copy(fontSize = 12.sp), color = Color(0xFFFFE599))
+                    }
+                    HeaderCircleButton(nav.openSearch, onColor = true) { Icon(Icons.Rounded.Search, "Search", tint = Color.White) }
+                    Spacer(Modifier.width(Space.s))
+                    HeaderCircleButton(nav.openSettings, onColor = true) { Icon(Icons.Rounded.Settings, "Settings", tint = Color.White) }
                 }
-                HeaderCircleButton(nav.openSearch) { Icon(Icons.Rounded.Search, "Search", tint = Night.ink) }
-                Spacer(Modifier.width(Space.s))
-                HeaderCircleButton(nav.openSettings) { Icon(Icons.Rounded.Settings, "Settings", tint = Night.ink) }
-            }
-        }
 
-        // Interactive Flipping Flighty-Style Boarding Pass Hero
-        item {
-            Centered {
+                Spacer(Modifier.height(Space.l))
+
                 FlippingBoardingPass(
                     state = state,
                     flipped = passFlipped,
@@ -186,19 +181,16 @@ private fun MoveHome(state: AppState, vm: MainViewModel, pageState: MutableState
                     onPickTrip = { picking = DateField.TRIP },
                     onPickMove = { picking = DateField.MOVE },
                 )
-            }
-        }
 
-        // Inline 4-Tab Segmented Bar: Plan | Flights | Money | Pack
-        item {
-            Centered {
+                Spacer(Modifier.height(Space.m))
+
+                // Integrated 4-tab bar right on the hero
                 val tabs = listOf("Plan", "Flights", "Money", "Pack")
                 Row(
                     Modifier
                         .fillMaxWidth()
                         .clip(CircleShape)
-                        .background(Night.card)
-                        .border(1.dp, Night.outline.copy(alpha = 0.65f), CircleShape)
+                        .background(Color.Black.copy(alpha = 0.24f))
                         .padding(4.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
@@ -208,7 +200,7 @@ private fun MoveHome(state: AppState, vm: MainViewModel, pageState: MutableState
                             Modifier
                                 .weight(1f)
                                 .clip(CircleShape)
-                                .background(if (active) Night.rose else Color.Transparent)
+                                .background(if (active) Color.White else Color.Transparent)
                                 .pressClick { subTab = idx }
                                 .padding(vertical = 10.dp),
                             contentAlignment = Alignment.Center,
@@ -216,7 +208,7 @@ private fun MoveHome(state: AppState, vm: MainViewModel, pageState: MutableState
                             Text(
                                 label,
                                 style = MaterialTheme.typography.labelLarge,
-                                color = if (active) Color.White else Night.muted,
+                                color = if (active) Color(0xFF43166B) else Color.White.copy(alpha = 0.86f),
                                 maxLines = 1,
                             )
                         }
@@ -230,13 +222,13 @@ private fun MoveHome(state: AppState, vm: MainViewModel, pageState: MutableState
             0 -> {
                 val done = state.tasks.count { it.done }
                 item {
-                    Centered {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Centered(if (wide) 980.dp else 760.dp) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = screenGutter()), verticalAlignment = Alignment.CenterVertically) {
                             SectionLabel(if (done == 0) "Move roadmap · ${state.tasks.size} steps" else "Move roadmap · $done/${state.tasks.size}", Modifier.weight(1f))
                             TextButton(onClick = { addingTask = true }) {
-                                Icon(Icons.Rounded.Add, null, tint = Night.sun)
+                                Icon(Icons.Rounded.Add, null, tint = Night.coral)
                                 Spacer(Modifier.width(Space.xs))
-                                Text("Add step", color = Night.sun)
+                                Text("Add step", color = Night.coral)
                             }
                         }
                     }
@@ -244,8 +236,8 @@ private fun MoveHome(state: AppState, vm: MainViewModel, pageState: MutableState
                 val groups = (TaskGroups + state.tasks.map { it.group }).distinct().filter { g -> state.tasks.any { it.group == g } }
                 groups.chunked(if (wide) 2 else 1).forEach { row ->
                     item(key = "g:${row.first()}") {
-                        Centered {
-                            Row(horizontalArrangement = Arrangement.spacedBy(Space.m)) {
+                        Centered(if (wide) 980.dp else 760.dp) {
+                            Row(Modifier.padding(horizontal = screenGutter()), horizontalArrangement = Arrangement.spacedBy(Space.m)) {
                                 row.forEach { group -> TaskGroupCard(group, state.tasks.filter { it.group == group }, vm, Modifier.weight(1f)) { deleting = it } }
                                 if (row.size == 1 && wide) Spacer(Modifier.weight(1f))
                             }
@@ -257,8 +249,8 @@ private fun MoveHome(state: AppState, vm: MainViewModel, pageState: MutableState
             // FLIGHTS: Trips + Live Fare Alerts Inline
             1 -> {
                 item {
-                    Centered {
-                        Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
+                    Centered(if (wide) 980.dp else 760.dp) {
+                        Column(Modifier.padding(horizontal = screenGutter()), verticalArrangement = Arrangement.spacedBy(Space.m)) {
                             val bestFare = state.fares.filter { it.fits }.minByOrNull { it.price }
                             ColorTile(Night.rose, onClick = { page = "flights" }) {
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -311,39 +303,41 @@ private fun MoveHome(state: AppState, vm: MainViewModel, pageState: MutableState
             // MONEY: Savings Vault + 12-Month Glowing Runway + Yuan Converter
             2 -> {
                 item {
-                    Centered {
-                        GlassCard {
-                            val yuan = Money.toYuan(state.saved.toDouble(), state.rate)
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                ProgressRing(state.savingsProgress(), 60.dp, Night.jade, stroke = 6.dp) {
-                                    Text("${(state.savingsProgress() * 100).toInt()}%", style = MonoStyle, color = Night.ink)
+                    Centered(if (wide) 980.dp else 760.dp) {
+                        Box(Modifier.padding(horizontal = screenGutter())) {
+                            GlassCard {
+                                val yuan = Money.toYuan(state.saved.toDouble(), state.rate)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    ProgressRing(state.savingsProgress(), 60.dp, Night.jade, stroke = 6.dp) {
+                                        Text("${(state.savingsProgress() * 100).toInt()}%", style = MonoStyle, color = Night.ink)
+                                    }
+                                    Spacer(Modifier.width(Space.m))
+                                    Column(Modifier.weight(1f)) {
+                                        Text("Move savings", style = MaterialTheme.typography.labelMedium, color = Night.jade)
+                                        Text(
+                                            money(state.saved) + if (state.savingsGoal > 0) " / ${money(state.savingsGoal)}" else "",
+                                            style = MaterialTheme.typography.titleLarge, color = Night.ink, maxLines = 1,
+                                        )
+                                        Text("≈ ¥${"%,d".format(Locale.US, yuan)} CNY", style = MonoStyle.copy(fontSize = 12.sp), color = Night.sun)
+                                        perMonth(state)?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = Night.jade) }
+                                    }
+                                    IconButton(onClick = { editingMoney = true }) { Icon(Icons.Rounded.Edit, "Edit savings goal", tint = Night.muted) }
                                 }
-                                Spacer(Modifier.width(Space.m))
-                                Column(Modifier.weight(1f)) {
-                                    Text("Move savings", style = MaterialTheme.typography.labelMedium, color = Night.jade)
-                                    Text(
-                                        money(state.saved) + if (state.savingsGoal > 0) " / ${money(state.savingsGoal)}" else "",
-                                        style = MaterialTheme.typography.titleLarge, color = Night.ink, maxLines = 1,
-                                    )
-                                    Text("≈ ¥${"%,d".format(Locale.US, yuan)} CNY", style = MonoStyle.copy(fontSize = 12.sp), color = Night.sun)
-                                    perMonth(state)?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = Night.jade) }
+                                Spacer(Modifier.height(Space.m))
+                                Row(horizontalArrangement = Arrangement.spacedBy(Space.s), verticalAlignment = Alignment.CenterVertically) {
+                                    listOf(50, 100, 500).forEach { n ->
+                                        Pill("+$$n", Night.jade, onClick = { vm.updatePlan { it.copy(saved = it.saved + n) } })
+                                    }
                                 }
-                                IconButton(onClick = { editingMoney = true }) { Icon(Icons.Rounded.Edit, "Edit savings goal", tint = Night.muted) }
+                                HorizontalDivider(Modifier.padding(vertical = Space.m), color = Night.outline.copy(alpha = 0.4f))
+                                Runway(
+                                    state,
+                                    onOpen = { page = "money" },
+                                    onStarter = { vm.updatePlan { it.copy(budget = Seed.withStarterBudget(it.budget)) } },
+                                )
+                                Spacer(Modifier.height(Space.m))
+                                SecondaryButton("Full budget & yuan converter →", onClick = { page = "money" }, modifier = Modifier.fillMaxWidth(), color = Night.jade)
                             }
-                            Spacer(Modifier.height(Space.m))
-                            Row(horizontalArrangement = Arrangement.spacedBy(Space.s), verticalAlignment = Alignment.CenterVertically) {
-                                listOf(50, 100, 500).forEach { n ->
-                                    Pill("+$$n", Night.jade, onClick = { vm.updatePlan { it.copy(saved = it.saved + n) } })
-                                }
-                            }
-                            HorizontalDivider(Modifier.padding(vertical = Space.m), color = Night.outline.copy(alpha = 0.4f))
-                            Runway(
-                                state,
-                                onOpen = { page = "money" },
-                                onStarter = { vm.updatePlan { it.copy(budget = Seed.withStarterBudget(it.budget)) } },
-                            )
-                            Spacer(Modifier.height(Space.m))
-                            SecondaryButton("Full budget & yuan converter →", onClick = { page = "money" }, modifier = Modifier.fillMaxWidth(), color = Night.jade)
                         }
                     }
                 }
@@ -352,52 +346,54 @@ private fun MoveHome(state: AppState, vm: MainViewModel, pageState: MutableState
             // PACK: Inline Checkable Packing List
             else -> {
                 item {
-                    Centered {
-                        val packed = state.packing.count { it.done }
-                        GlassCard {
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text("Packing list", style = MaterialTheme.typography.titleLarge, color = Night.ink)
-                                    Text(
-                                        if (state.packing.isEmpty()) "Add items for Chengdu" else "$packed of ${state.packing.size} packed",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = Night.muted,
-                                    )
-                                }
-                                GoChip("Edit list", Night.sun) { page = "packing" }
-                            }
-                            if (state.packing.isNotEmpty()) {
-                                Spacer(Modifier.height(Space.m))
-                                state.packing.take(10).forEach { item ->
-                                    Row(
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .pressClick { vm.togglePack(item) }
-                                            .padding(vertical = 8.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Box(
-                                            Modifier
-                                                .size(24.dp)
-                                                .clip(CircleShape)
-                                                .background(if (item.done) Night.sun else Color.Transparent)
-                                                .border(2.dp, if (item.done) Night.sun else Night.outline, CircleShape),
-                                            contentAlignment = Alignment.Center,
-                                        ) {
-                                            if (item.done) Icon(Icons.Rounded.Check, null, tint = Night.onSun, modifier = Modifier.size(14.dp))
-                                        }
-                                        Spacer(Modifier.width(Space.m))
+                    Centered(if (wide) 980.dp else 760.dp) {
+                        Box(Modifier.padding(horizontal = screenGutter())) {
+                            val packed = state.packing.count { it.done }
+                            GlassCard {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text("Packing list", style = MaterialTheme.typography.titleLarge, color = Night.ink)
                                         Text(
-                                            item.title,
-                                            style = MaterialTheme.typography.bodyLarge,
-                                            color = if (item.done) Night.muted else Night.ink,
-                                            textDecoration = if (item.done) TextDecoration.LineThrough else null,
+                                            if (state.packing.isEmpty()) "Add items for Chengdu" else "$packed of ${state.packing.size} packed",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = Night.muted,
                                         )
                                     }
+                                    GoChip("Edit list", Night.sun) { page = "packing" }
                                 }
-                                if (state.packing.size > 10) {
-                                    TextButton(onClick = { page = "packing" }) {
-                                        Text("See all ${state.packing.size} items →", color = Night.sun)
+                                if (state.packing.isNotEmpty()) {
+                                    Spacer(Modifier.height(Space.m))
+                                    state.packing.take(10).forEach { item ->
+                                        Row(
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .pressClick { vm.togglePack(item) }
+                                                .padding(vertical = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Box(
+                                                Modifier
+                                                    .size(24.dp)
+                                                    .clip(CircleShape)
+                                                    .background(if (item.done) Night.sun else Color.Transparent)
+                                                    .border(2.dp, if (item.done) Night.sun else Night.outline, CircleShape),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                if (item.done) Icon(Icons.Rounded.Check, null, tint = Night.onSun, modifier = Modifier.size(14.dp))
+                                            }
+                                            Spacer(Modifier.width(Space.m))
+                                            Text(
+                                                item.title,
+                                                style = MaterialTheme.typography.bodyLarge,
+                                                color = if (item.done) Night.muted else Night.ink,
+                                                textDecoration = if (item.done) TextDecoration.LineThrough else null,
+                                            )
+                                        }
+                                    }
+                                    if (state.packing.size > 10) {
+                                        TextButton(onClick = { page = "packing" }) {
+                                            Text("See all ${state.packing.size} items →", color = Night.sun)
+                                        }
                                     }
                                 }
                             }
@@ -436,8 +432,8 @@ private fun MoveHome(state: AppState, vm: MainViewModel, pageState: MutableState
 }
 
 /**
- * Flighty-Style Perforated Boarding Pass Hero that FLIPS on tap:
- * Front = Next Visit Boarding Pass (HOME -> TFU flight arc, perforated notches, days left + runway)
+ * True 3D Spring-Flipping Flighty Boarding Pass with BlendMode.Clear Transparent Cutout Notches:
+ * Front = Next Visit Boarding Pass (HOME -> TFU flight arc, perforated cutouts, days left + runway)
  * Back = Permanent Move Passport (Readiness stamps + Chengdu purchasing power in yuan/months)
  */
 @Composable
@@ -452,56 +448,74 @@ private fun FlippingBoardingPass(
     val moveDays = daysUntil(state.moveDate)
     val monthly = state.budget.sumOf { it.rmb }
     val runwayMonths = if (monthly > 0 && state.saved > 0) Money.monthsCovered(state.saved, state.rate, monthly) else 0.0
-    val notchBg = Night.ground1
-    val shape = RoundedCornerShape(30.dp)
+    val shape = RoundedCornerShape(28.dp)
+    val rotation by animateFloatAsState(
+        targetValue = if (flipped) 180f else 0f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 320f),
+        label = "passFlip3D",
+    )
+    val isBack = rotation > 90f
 
-    AnimatedContent(
-        targetState = flipped,
-        transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(150)) },
-        label = "boardingPass",
-    ) { isBack ->
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                rotationY = rotation
+                cameraDistance = 14f * density
+                compositingStrategy = CompositingStrategy.Offscreen
+            }
+            .clip(shape)
+            .background(
+                if (isBack) Brush.linearGradient(listOf(Color(0xFF1E295E), Color(0xFF3E2A8A)))
+                else Brush.linearGradient(listOf(Color(0xFF191D33), Color(0xFF28204B))),
+            )
+            .border(1.dp, Color.White.copy(alpha = 0.22f), shape)
+            .pressClick(onClick = onFlip),
+    ) {
+        // Real transparent ticket-notch cutouts using BlendMode.Clear
+        Canvas(Modifier.matchParentSize()) {
+            val cy = size.height * 0.57f
+            val r = 12.dp.toPx()
+            drawCircle(Color.Black, radius = r, center = Offset(0f, cy), blendMode = BlendMode.Clear)
+            drawCircle(Color.Black, radius = r, center = Offset(size.width, cy), blendMode = BlendMode.Clear)
+            drawLine(
+                color = Color.White.copy(alpha = 0.28f),
+                start = Offset(r + 10.dp.toPx(), cy),
+                end = Offset(size.width - r - 10.dp.toPx(), cy),
+                strokeWidth = 1.5.dp.toPx(),
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 10f), 0f),
+            )
+        }
+
+        // Counter-rotate back face by 180 deg so text reads forward
         Box(
             Modifier
                 .fillMaxWidth()
-                .clip(shape)
-                .background(
-                    if (isBack) Brush.linearGradient(listOf(Color(0xFF283593), Color(0xFF5E35B1), Color(0xFF1A237E)))
-                    else Brush.linearGradient(listOf(Color(0xFFE84D7B), Color(0xFF9E4DE8), Color(0xFF3B52D9))),
-                )
-                .pressClick(onClick = onFlip),
+                .graphicsLayer { rotationY = if (isBack) 180f else 0f },
         ) {
-            // Perforated side ticket notches
-            Canvas(Modifier.matchParentSize()) {
-                val cy = size.height * 0.58f
-                val r = 12.dp.toPx()
-                drawCircle(notchBg, radius = r, center = Offset(0f, cy))
-                drawCircle(notchBg, radius = r, center = Offset(size.width, cy))
-                drawLine(
-                    color = Color.White.copy(alpha = 0.35f),
-                    start = Offset(r + 10.dp.toPx(), cy),
-                    end = Offset(size.width - r - 10.dp.toPx(), cy),
-                    strokeWidth = 1.5.dp.toPx(),
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 10f), 0f),
-                )
-            }
-
             if (!isBack) {
-                // FRONT: Airline Boarding Pass
                 Column(Modifier.fillMaxWidth().padding(Space.x)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("NEXT VISIT · TAP TO FLIP", style = MonoStyle.copy(fontSize = 10.5.sp, letterSpacing = 1.sp), color = Color.White.copy(alpha = 0.82f))
-                        Text(
-                            moveDays?.takeIf { it >= 0 }?.let { "MOVE ${it}D" } ?: "SET MOVE DATE",
-                            style = MonoStyle.copy(fontSize = 10.5.sp, fontWeight = FontWeight.Bold),
-                            color = Color(0xFFFFD166),
-                            modifier = Modifier.pressClick(onClick = onPickMove),
-                        )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("BOARDING PASS · TAP TO FLIP", style = MonoStyle.copy(fontSize = 10.5.sp, letterSpacing = 1.sp), color = Color.White.copy(alpha = 0.78f))
+                        Box(
+                            Modifier
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.14f))
+                                .pressClick(onClick = onPickMove)
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                        ) {
+                            Text(
+                                moveDays?.takeIf { it >= 0 }?.let { "MOVE ${it}D" } ?: "SET MOVE",
+                                style = MonoStyle.copy(fontSize = 10.5.sp, fontWeight = FontWeight.Bold),
+                                color = Color(0xFFFFD166),
+                            )
+                        }
                     }
                     Spacer(Modifier.height(Space.m))
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column {
                             Text("HOME", style = MonoStyle.copy(fontSize = 28.sp, fontWeight = FontWeight.Black), color = Color.White)
-                            Text("Departure", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.78f))
+                            Text("Departure", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.72f))
                         }
                         Column(Modifier.weight(1f).padding(horizontal = Space.m), horizontalAlignment = Alignment.CenterHorizontally) {
                             Canvas(Modifier.fillMaxWidth().height(26.dp)) {
@@ -515,11 +529,11 @@ private fun FlippingBoardingPass(
                                 )
                                 drawCircle(Color(0xFFFFD166), radius = 4.5.dp.toPx(), center = Offset(size.width * 0.5f, 8f))
                             }
-                            Text("✈ CHENGDU", style = MonoStyle.copy(fontSize = 10.5.sp, fontWeight = FontWeight.Bold), color = Color.White.copy(alpha = 0.9f))
+                            Text("✈ CHENGDU", style = MonoStyle.copy(fontSize = 10.5.sp, fontWeight = FontWeight.Bold), color = Color(0xFFFF82B2))
                         }
                         Column(horizontalAlignment = Alignment.End) {
                             Text("TFU", style = MonoStyle.copy(fontSize = 28.sp, fontWeight = FontWeight.Black), color = Color.White)
-                            Text(state.herCity.trim().ifEmpty { "Sichuan" }, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.78f))
+                            Text(state.herCity.trim().ifEmpty { "Sichuan" }, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.72f))
                         }
                     }
 
@@ -527,38 +541,40 @@ private fun FlippingBoardingPass(
 
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
                         Column(Modifier.pressClick(onClick = onPickTrip)) {
-                            Text("Countdown · tap date", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.75f))
+                            Text("Countdown · tap date", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.72f))
                             Text(
                                 tripDays?.takeIf { it >= 0 }?.let { "$it days" } ?: "Set trip date",
-                                style = MonoStyle.copy(fontSize = 24.sp, fontWeight = FontWeight.Black),
+                                style = MonoStyle.copy(fontSize = 23.sp, fontWeight = FontWeight.Black),
                                 color = Color.White,
                             )
                         }
                         Column(horizontalAlignment = Alignment.End) {
-                            Text("Runway funded", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.75f))
+                            Text("Runway funded", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.72f))
                             Text(
                                 if (runwayMonths > 0) "%.1f / 12 mo".format(Locale.US, runwayMonths) else money(state.saved),
-                                style = MonoStyle.copy(fontSize = 22.sp, fontWeight = FontWeight.Black),
+                                style = MonoStyle.copy(fontSize = 21.sp, fontWeight = FontWeight.Black),
                                 color = Color(0xFFFFD166),
                             )
                         }
                     }
                 }
             } else {
-                // BACK: Permanent Move Passport & Chengdu Purchasing Power
                 val yuan = Money.toYuan(state.saved.toDouble(), state.rate)
                 val aplusReady = APlus.readyPct(state)
                 val tasksDone = state.tasks.count { it.done }
                 val knownZh = state.cards.count { it.isKnown }
                 Column(Modifier.fillMaxWidth().padding(Space.x)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text("MOVE PASSPORT · TAP TO FLIP", style = MonoStyle.copy(fontSize = 10.5.sp, letterSpacing = 1.sp), color = Color(0xFFFFD166))
-                        Text(
-                            prettyDate(state.moveDate) ?: "Set move date",
-                            style = MonoStyle.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold),
-                            color = Color.White,
-                            modifier = Modifier.pressClick(onClick = onPickMove),
-                        )
+                        Box(
+                            Modifier
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.14f))
+                                .pressClick(onClick = onPickMove)
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                        ) {
+                            Text(prettyDate(state.moveDate) ?: "Set date", style = MonoStyle.copy(fontSize = 10.5.sp, fontWeight = FontWeight.Bold), color = Color.White)
+                        }
                     }
                     Spacer(Modifier.height(Space.m))
                     Text(

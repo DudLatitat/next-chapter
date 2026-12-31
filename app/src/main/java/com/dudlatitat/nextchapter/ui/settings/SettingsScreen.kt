@@ -147,8 +147,8 @@ fun SettingsScreen(state: AppState, vm: MainViewModel, onBack: () -> Unit) {
                 row("remind", "铃", Night.sun, if (state.reminderOn) "Practice reminder at ${timeLabel(state.reminderMinutes)} · never 7–8 pm" else "Practice reminder off · evening plan, wake time", false)
                 row("learn", "学", Night.jade, "${state.dailyReviews} for today · ${state.newPerDay} new a day · voice", false)
                 val lookNow = com.dudlatitat.nextchapter.ui.components.LocalLook.current
-                val themeLabel = when (lookNow?.theme?.value) { "light" -> "Daylight"; "trip" -> "Auto in Trip Mode"; else -> "Night-Sea" }
-                row("look", "看", Night.pearl, "$themeLabel · " + (if (lookNow?.glass?.value != false) "glass on" else "solid cards"), false)
+                val themeLabel = when (lookNow?.theme?.value) { "light" -> "Sunlit"; "dark" -> "Deep Ink"; else -> "Auto (Sunlit / Ink)" }
+                row("look", "看", Night.pearl, "$themeLabel · " + (if (lookNow?.calm?.value == true) "calm motion" else "full motion"), false)
                 row("trip", "旅", Night.violet, "Trip mode · use on my computer", false)
                 row("backup", "存", Night.sun, "Save or restore everything", true)
             }
@@ -321,11 +321,11 @@ fun SettingsScreen(state: AppState, vm: MainViewModel, onBack: () -> Unit) {
                 SectionLabel("Theme")
                 GlassCard {
                     Text("Color mode", style = MaterialTheme.typography.titleMedium, color = Night.ink)
-                    Text("Twilight is colorful dusk; Sunlit boosts outdoor readability.", style = MaterialTheme.typography.bodySmall, color = Night.muted)
+                    Text("Auto switches between crisp Sunlit Editorial by day and Deep Ink after 8 PM.", style = MaterialTheme.typography.bodySmall, color = Night.muted)
                     Spacer(Modifier.height(12.dp))
-                    val modes = listOf("dark" to "Twilight", "light" to "Sunlit", "trip" to "Auto in Trip")
+                    val modes = listOf("auto" to "Auto", "light" to "Sunlit", "dark" to "Deep Ink")
                     com.dudlatitat.nextchapter.ui.components.SegmentedChips(
-                        modes.map { it.second to Night.sun },
+                        modes.map { it.second to Night.coral },
                         selected = modes.indexOfFirst { it.first == lk.theme.value }.coerceAtLeast(0),
                         onSelect = { idx ->
                             val picked = modes[idx].first
@@ -336,8 +336,7 @@ fun SettingsScreen(state: AppState, vm: MainViewModel, onBack: () -> Unit) {
                 }
                 SectionLabel("Effects")
                 com.dudlatitat.nextchapter.ui.components.ListGroup {
-                    LookSwitch("Glass effects", "Frosted cards in Night-Sea. Off: solid cards.", lk.glass.value) { lk.glass.value = it; prefs.edit().putBoolean("look.glass", it).apply() }
-                    LookSwitch("Calm motion", "Pauses twinkling stars, breathing glows, sparks, and haptics.", lk.calm.value) { lk.calm.value = it; prefs.edit().putBoolean("look.calm", it).apply() }
+                    LookSwitch("Calm motion", "Reduces spring transitions, glows, and haptics.", lk.calm.value) { lk.calm.value = it; prefs.edit().putBoolean("look.calm", it).apply() }
                 }
             }
             Text("Credits: Nunito, Fraunces, JetBrains Mono (SIL OFL) · Make Me a Hanzi / hanzi-writer-data (Arphic PL) · CC-CEDICT (CC BY-SA 4.0) · Vosk (Apache 2.0) · OpenStreetMap contributors (ODbL).", style = MaterialTheme.typography.labelSmall, color = Night.muted, modifier = Modifier.padding(top = 8.dp))

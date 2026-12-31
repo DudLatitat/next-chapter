@@ -2,6 +2,8 @@ package com.dudlatitat.nextchapter.ui.learn
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -99,10 +101,15 @@ fun BlitzScreen(state: AppState, vm: MainViewModel, onBack: () -> Unit) {
 
     data class BlitzRound(val target: Card, val options: List<Card>)
 
-    fun nextRound(seed: Int): BlitzRound? {
+    val timerAnim = remember { Animatable(1f) }
+    var lastTargetId by remember { mutableStateOf<String?>(null) }
+
+    fun nextRound(seed: Int, excludeId: String? = lastTargetId): BlitzRound? {
         if (pool.size < 4) return null
         val rng = java.util.Random(System.nanoTime() + seed * 31L)
-        val target = pool[rng.nextInt(pool.size)]
+        val candidates = pool.filter { it.id != excludeId }.ifEmpty { pool }
+        val target = candidates[rng.nextInt(candidates.size)]
+        lastTargetId = target.id
         val distractors = pool.filter { it.id != target.id }.shuffled(rng).take(3)
         return BlitzRound(target, (distractors + target).shuffled(rng))
     }
@@ -124,7 +131,12 @@ fun BlitzScreen(state: AppState, vm: MainViewModel, onBack: () -> Unit) {
         started = true
     }
 
-    // Countdown loop
+    // Smooth 60fps timer animation + second counter
+    LaunchedEffect(started, finished) {
+        if (!started || finished) return@LaunchedEffect
+        timerAnim.snapTo(1f)
+        timerAnim.animateTo(0f, tween(durationMillis = 60_000, easing = LinearEasing))
+    }
     LaunchedEffect(started, finished) {
         if (!started || finished) return@LaunchedEffect
         while (secondsLeft > 0) {
@@ -294,9 +306,9 @@ fun BlitzScreen(state: AppState, vm: MainViewModel, onBack: () -> Unit) {
                     Text("$score", style = MonoStyle.copy(fontSize = 28.sp, fontWeight = FontWeight.Black), color = Night.ink)
                 }
 
-                // Glowing 64dp Neon Timer Ring
+                // Smooth 60fps Glowing 68dp Neon Timer Ring
                 Box(Modifier.size(68.dp), contentAlignment = Alignment.Center) {
-                    val progress = secondsLeft / 60f
+                    val progress = timerAnim.value
                     Canvas(Modifier.fillMaxSize()) {
                         val stroke = 5.dp.toPx()
                         drawCircle(Night.outline.copy(alpha = 0.35f), style = Stroke(stroke))
@@ -328,7 +340,7 @@ fun BlitzScreen(state: AppState, vm: MainViewModel, onBack: () -> Unit) {
                     when (lastFlash) {
                         true -> Night.jade
                         false -> Night.coral
-                        null -> Color.White.copy(alpha = 0.24f)
+                        null -> Night.outline
                     },
                     tween(160),
                     label = "flash",
@@ -372,7 +384,8 @@ fun BlitzScreen(state: AppState, vm: MainViewModel, onBack: () -> Unit) {
                         Row(
                             Modifier
                                 .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.12f))
+                                .background(Night.cardHigh)
+                                .border(1.dp, Night.outline, CircleShape)
                                 .padding(horizontal = Space.m, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {

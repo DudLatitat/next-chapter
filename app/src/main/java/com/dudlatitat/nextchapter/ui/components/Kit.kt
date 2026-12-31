@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -296,29 +297,41 @@ private val grain: ImageBitmap by lazy {
 }
 private val grainBrush by lazy { ShaderBrush(ImageShader(grain, TileMode.Repeated, TileMode.Repeated)) }
 
-/** Luminous translucent glass in Twilight mode; crisp elevated white surface in Sunlit Chengdu. */
+/** Crisp sculpted surface: pure elevated white card in Sunlit Editorial; solid matte ink card in Deep Ink. */
 @Composable
 fun Modifier.frost(shape: Shape, strong: Boolean = false): Modifier {
     if (Night.isLight) {
         val fill = if (strong) Color.White else Night.card
-        return clip(shape).background(fill).border(1.dp, Night.outline.copy(alpha = 0.7f), shape)
+        return clip(shape)
+            .background(fill)
+            .border(1.dp, Night.outline.copy(alpha = 0.85f), shape)
     }
-    if (!LocalGlass.current) return clip(shape).background(if (strong) Night.cardHigh else Night.card).border(1.dp, Color.White.copy(alpha = 0.14f), shape)
-    val topAlpha = if (strong) 0.17f else 0.12f
-    val botAlpha = if (strong) 0.10f else 0.07f
+    val fill = if (strong) Night.cardHigh else Night.card
     return clip(shape)
-        .background(Night.ground1.copy(alpha = if (strong) 0.55f else 0.42f))
-        .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = topAlpha), Color.White.copy(alpha = botAlpha))))
-        .background(grainBrush)
-        .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = if (strong) 0.28f else 0.22f), Color.White.copy(alpha = 0.07f))), shape)
-        .drawWithContent {
-            drawContent()
-            val y = 1.dp.toPx()
-            drawLine(
-                Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.28f), Color.Transparent)),
-                Offset(size.width * 0.12f, y), Offset(size.width * 0.88f, y), strokeWidth = 1.dp.toPx(),
-            )
-        }
+        .background(fill)
+        .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.12f), Color.White.copy(alpha = 0.03f))), shape)
+}
+
+/**
+ * Full-bleed color-blocked hero stage that flows edge-to-edge behind the transparent status bar
+ * (y = 0) with rounded bottom corners, bold color conviction, and automatic status-bar clearance.
+ */
+@Composable
+fun FullBleedHero(
+    colors: List<Color>,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val shape = RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp)
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(Brush.linearGradient(colors))
+            .statusBarsPadding()
+            .padding(horizontal = screenGutter(), vertical = Space.l),
+        content = content,
+    )
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -351,13 +364,27 @@ fun StatusStrip(facts: List<Fact>, modifier: Modifier = Modifier) {
 @Composable
 fun ChipSlot(content: @Composable () -> Unit) = Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.Center) { content() }
 
-/** Frosted circular 44dp icon button for top headers. */
+/** Frosted circular 44dp icon button for top headers (works on both color-blocked heroes and cards). */
 @Composable
-fun HeaderCircleButton(onClick: () -> Unit, content: @Composable () -> Unit) {
+fun HeaderCircleButton(onClick: () -> Unit, onColor: Boolean = false, content: @Composable () -> Unit) {
     Box(
         Modifier.size(44.dp).clip(CircleShape)
-            .background(if (Night.isLight) Color.White.copy(alpha = 0.72f) else Color.White.copy(alpha = 0.14f))
-            .border(1.dp, if (Night.isLight) Night.outline.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.22f), CircleShape)
+            .background(
+                when {
+                    onColor -> Color.White.copy(alpha = 0.20f)
+                    Night.isLight -> Color.White
+                    else -> Night.cardHigh
+                },
+            )
+            .border(
+                1.dp,
+                when {
+                    onColor -> Color.White.copy(alpha = 0.34f)
+                    Night.isLight -> Night.outline
+                    else -> Night.outline
+                },
+                CircleShape,
+            )
             .pressClick(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { content() }

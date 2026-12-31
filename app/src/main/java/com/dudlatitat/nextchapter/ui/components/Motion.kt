@@ -16,6 +16,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -85,7 +89,13 @@ object Motion {
  * The root keeps its scroll position and open sections via SaveableStateHolder.
  */
 @Composable
-fun <T> SubNav(target: T, isRoot: (T) -> Boolean, label: String, content: @Composable (T) -> Unit) {
+fun <T> SubNav(
+    target: T,
+    isRoot: (T) -> Boolean,
+    label: String,
+    fullBleed: (T) -> Boolean = { false },
+    content: @Composable (T) -> Unit,
+) {
     val holder = rememberSaveableStateHolder()
     val calm = LocalReduceMotion.current
     if (!isRoot(target)) HideDock()
@@ -94,7 +104,11 @@ fun <T> SubNav(target: T, isRoot: (T) -> Boolean, label: String, content: @Compo
         transitionSpec = { if (isRoot(targetState)) Motion.pop(calm) else Motion.push(calm) },
         label = label,
     ) { t ->
-        if (isRoot(t)) holder.SaveableStateProvider("root") { content(t) } else ReadableWidth { content(t) }
+        when {
+            isRoot(t) -> holder.SaveableStateProvider("root") { content(t) }
+            fullBleed(t) -> content(t)
+            else -> Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) { ReadableWidth { content(t) } }
+        }
     }
 }
 
@@ -149,8 +163,9 @@ fun SubHeader(
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     if (handleBack) BackHandler(onBack = onBack)
-    Row(modifier.fillMaxWidth().padding(top = Space.l, bottom = Space.xs), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = Night.ink) }
+    Row(modifier.fillMaxWidth().padding(top = Space.m, bottom = Space.s), verticalAlignment = Alignment.CenterVertically) {
+        HeaderCircleButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = Night.ink) }
+        Spacer(Modifier.width(Space.m))
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.headlineSmall, color = Night.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (zh != null) Text(zh, style = MaterialTheme.typography.labelMedium, color = Night.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)

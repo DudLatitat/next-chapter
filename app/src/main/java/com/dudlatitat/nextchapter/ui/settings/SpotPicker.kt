@@ -15,8 +15,17 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.border
+import com.dudlatitat.nextchapter.ui.components.GlassCard
+import com.dudlatitat.nextchapter.ui.components.pressClick
+import com.dudlatitat.nextchapter.ui.theme.MonoStyle
+import com.dudlatitat.nextchapter.ui.theme.Radius
+import com.dudlatitat.nextchapter.ui.theme.Space
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -115,36 +124,55 @@ fun SpotPicker(title: String, initial: Spot?, onSave: (Spot) -> Unit, onClose: (
         }
     }
 
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(
+        onDismissRequest = onClose,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
         BackHandler(onBack = onClose)
-        Column(Modifier.fillMaxSize().background(Night.ground2).padding(horizontal = com.dudlatitat.nextchapter.ui.components.screenGutter(), vertical = com.dudlatitat.nextchapter.ui.theme.Space.m)) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .background(Night.ground1)
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .imePadding()
+                .padding(horizontal = com.dudlatitat.nextchapter.ui.components.screenGutter())
+                .padding(top = Space.xs, bottom = Space.m),
+            verticalArrangement = Arrangement.spacedBy(Space.s),
+        ) {
             com.dudlatitat.nextchapter.ui.components.SubHeader(title, onBack = onClose, handleBack = false)
             OutlinedTextField(
                 query, { query = it.take(120) }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+                shape = RoundedCornerShape(Radius.md),
                 label = { Text("Address, place or coordinates") },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { search() }),
-                trailingIcon = { TextButton(onClick = { search() }, enabled = !searching) { Text(if (searching) "…" else "Search", color = Night.sun) } },
+                trailingIcon = { TextButton(onClick = { search() }, enabled = !searching) { Text(if (searching) "…" else "Search", color = Night.coral) } },
             )
-            message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Night.coral, modifier = Modifier.padding(top = 4.dp)) }
-            if (results.isNotEmpty()) Column(Modifier.padding(vertical = 4.dp)) {
-                results.take(5).forEach { p ->
+            message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Night.coral) }
+            if (results.isNotEmpty()) GlassCard {
+                results.take(4).forEach { p ->
                     Text(
                         "📍 ${p.name}", style = MaterialTheme.typography.bodyMedium, color = Night.ink,
                         modifier = Modifier.fillMaxWidth().clickable { lat = p.spot.lat; lon = p.spot.lon; zoom = 17; label = p.name; results.clear() }.padding(vertical = 8.dp),
                     )
                 }
             }
-            Spacer(Modifier.height(8.dp))
-            Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(com.dudlatitat.nextchapter.ui.theme.Radius.lg))) {
+            Box(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(Radius.xl))
+                    .border(1.dp, Night.outline.copy(alpha = 0.6f), RoundedCornerShape(Radius.xl)),
+            ) {
                 TileMap(lat, lon, zoom, radius, onMove = { a, b -> lat = a; lon = b }, onZoom = { zoom = it.coerceIn(MapMath.MIN_ZOOM, MapMath.MAX_ZOOM) })
                 // Drawn location pin centered over the map.
-                Icon(Icons.Rounded.LocationOn, "Selected spot", tint = Night.coral, modifier = Modifier.align(Alignment.Center).padding(bottom = 32.dp).size(40.dp))
-                Column(Modifier.align(Alignment.TopEnd).padding(com.dudlatitat.nextchapter.ui.theme.Space.s), verticalArrangement = Arrangement.spacedBy(com.dudlatitat.nextchapter.ui.theme.Space.s)) {
+                Icon(Icons.Rounded.LocationOn, "Selected spot", tint = Night.coral, modifier = Modifier.align(Alignment.Center).padding(bottom = 32.dp).size(42.dp))
+                Column(Modifier.align(Alignment.TopEnd).padding(Space.s), verticalArrangement = Arrangement.spacedBy(Space.s)) {
                     MapIconButton(Icons.Rounded.Add, "Zoom in") { zoom = (zoom + 1).coerceAtMost(MapMath.MAX_ZOOM) }
                     IconButton(
                         onClick = { zoom = (zoom - 1).coerceAtLeast(MapMath.MIN_ZOOM) },
-                        modifier = Modifier.size(48.dp).clip(CircleShape).background(Night.ground1.copy(alpha = 0.92f)),
+                        modifier = Modifier.size(46.dp).clip(CircleShape).background(Night.card.copy(alpha = 0.94f)).border(1.dp, Night.outline, CircleShape),
                     ) { Text("−", color = Night.ink, fontSize = 22.sp) }
                     MapIconButton(Icons.Rounded.Place, if (locating) "Locating" else "My location") {
                         locating = true
@@ -156,28 +184,50 @@ fun SpotPicker(title: String, initial: Spot?, onSave: (Spot) -> Unit, onClose: (
                 }
                 Text(
                     "© OpenStreetMap contributors", fontSize = 11.sp, color = Color(0xFF222222),
-                    modifier = Modifier.align(Alignment.BottomEnd).background(Color(0xDDFFFFFF)).padding(horizontal = 4.dp, vertical = 2.dp),
+                    modifier = Modifier.align(Alignment.BottomEnd).background(Color(0xDDFFFFFF)).padding(horizontal = 6.dp, vertical = 2.dp),
                 )
             }
-            Text(
-                (if (label.isNotBlank()) "$label · " else "") + "%.5f, %.5f".format(java.util.Locale.US, lat, lon),
-                style = MaterialTheme.typography.bodySmall, color = Night.muted, modifier = Modifier.padding(vertical = 6.dp),
-            )
-            Text("Drag the map so the pin is where you park. Pinch or use + / − to zoom.", style = MaterialTheme.typography.labelSmall, color = Night.muted)
-            // How close counts as "arrived": the gold circle on the map.
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
-                Text("Arrived within", style = MaterialTheme.typography.bodySmall, color = Night.ink)
-                androidx.compose.material3.Slider(
-                    value = radius.toFloat(),
-                    onValueChange = { radius = (it / 10).toInt() * 10 },
-                    valueRange = com.dudlatitat.nextchapter.data.Places.MIN_RADIUS.toFloat()..com.dudlatitat.nextchapter.data.Places.MAX_RADIUS.toFloat(),
-                    modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
-                    colors = androidx.compose.material3.SliderDefaults.colors(thumbColor = Night.sun, activeTrackColor = Night.sun),
+
+            // Sculpted bottom control deck safely padded above gesture bar
+            GlassCard {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            if (label.isNotBlank()) label else "%.5f, %.5f".format(java.util.Locale.US, lat, lon),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = Night.ink,
+                            maxLines = 1,
+                        )
+                        Text("Drag map so pin sits where you park", style = MaterialTheme.typography.bodySmall, color = Night.muted)
+                    }
+                    Text(MapMath.radiusLabel(radius), style = MonoStyle.copy(fontSize = 12.sp), color = Night.coral)
+                }
+                Spacer(Modifier.height(Space.s))
+                // Crisp radius preset pills (no clunky clipping slider)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                    listOf(50, 150, 300, 500).forEach { r ->
+                        val active = radius == r
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .clip(CircleShape)
+                                .background(if (active) Night.coral else Night.cardHigh)
+                                .border(1.dp, if (active) Night.coral else Night.outline, CircleShape)
+                                .pressClick { radius = r }
+                                .padding(vertical = 8.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text("${r}m", style = MonoStyle.copy(fontSize = 12.sp), color = if (active) Color.White else Night.ink)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(Space.m))
+                com.dudlatitat.nextchapter.ui.components.PrimaryButton(
+                    "Save spot",
+                    onClick = { onSave(Spot(lat, MapMath.wrapLon(lon), label, radius)); onClose() },
+                    modifier = Modifier.fillMaxWidth(),
                 )
-                Text(MapMath.radiusLabel(radius), style = MaterialTheme.typography.labelMedium, color = Night.sun)
             }
-            Spacer(Modifier.height(com.dudlatitat.nextchapter.ui.theme.Space.s))
-            com.dudlatitat.nextchapter.ui.components.PrimaryButton("Save spot", onClick = { onSave(Spot(lat, MapMath.wrapLon(lon), label, radius)); onClose() })
         }
     }
 }
@@ -186,7 +236,7 @@ fun SpotPicker(title: String, initial: Spot?, onSave: (Spot) -> Unit, onClose: (
 private fun MapIconButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
     IconButton(
         onClick = onClick,
-        modifier = Modifier.size(48.dp).clip(CircleShape).background(Night.ground1.copy(alpha = 0.92f)),
+        modifier = Modifier.size(46.dp).clip(CircleShape).background(Night.card.copy(alpha = 0.94f)).border(1.dp, Night.outline, CircleShape),
     ) { Icon(icon, label, tint = Night.ink) }
 }
 

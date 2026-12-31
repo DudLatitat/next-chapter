@@ -97,75 +97,75 @@ data class ThemePalette(
 }
 
 /**
- * Luminous Twilight (Direction B): rich royal-cobalt & twilight-violet canvas crowned with
- * coral-apricot sunset light, translucent glass cards, marigold gold, electric mint & sakura pink.
+ * Deep Ink (Night mode): true obsidian-ink editorial dark theme with solid matte sculpted cards
+ * and jewel accents (zero flat v1 navy blue, zero starry fog).
  */
 val NightSeaPalette = ThemePalette(
     isLight = false,
-    groundTop = Color(0xFF2B3B96),
-    ground1 = Color(0xFF202B72),
-    ground2 = Color(0xFF1A2059),
-    groundBottom = Color(0xFF151642),
-    card = Color(0xFF28347A),
-    cardHigh = Color(0xFF334294),
-    cardTop = Color(0xFF3C4CA6),
-    cardBottom = Color(0xFF273276),
-    sheet = Color(0xFF1C2560),
-    outline = Color(0xFF5D6EC4),
-    muted = Color(0xFFC2CAEB),
-    ink = Color(0xFFFDFBFF),
-    tabBar = Color(0xE61D2763),
-    sun = Color(0xFFFFD166),
-    onSun = Color(0xFF1B1538),
-    rose = Color(0xFFFF82B2),
-    onRose = Color(0xFF2C0D22),
-    jade = Color(0xFF3AE3BD),
-    violet = Color(0xFFB8A6FF),
-    coral = Color(0xFFFF7B89),
-    pearl = Color(0xFFFAF0DF),
-    mint = Color(0xFF58ECC2),
-    lantern = Color(0xFFFF8468),
-    ctaStart = Color(0xFFFF8468),
-    ctaEnd = Color(0xFFFFC857),
-    skyStart = Color(0xFFFF7B89),
-    skyMid = Color(0xFFFFAE6D),
-    skyEnd = Color(0xFF7D64E6),
+    groundTop = Color(0xFF0C0E16),
+    ground1 = Color(0xFF0E111B),
+    ground2 = Color(0xFF0E111B),
+    groundBottom = Color(0xFF0A0C13),
+    card = Color(0xFF171B2A),
+    cardHigh = Color(0xFF21273C),
+    cardTop = Color(0xFF1C2134),
+    cardBottom = Color(0xFF161A28),
+    sheet = Color(0xFF151928),
+    outline = Color(0xFF2F3854),
+    muted = Color(0xFFA0AACB),
+    ink = Color(0xFFFAFBFD),
+    tabBar = Color(0xF5151928),
+    sun = Color(0xFFFFC847),
+    onSun = Color(0xFF141322),
+    rose = Color(0xFFFF6B9E),
+    onRose = Color(0xFF240916),
+    jade = Color(0xFF29E0B8),
+    violet = Color(0xFF9D8AFF),
+    coral = Color(0xFFFF6B5B),
+    pearl = Color(0xFFF6ECDD),
+    mint = Color(0xFF3BE8B0),
+    lantern = Color(0xFFFF6B5B),
+    ctaStart = Color(0xFFFF6B5B),
+    ctaEnd = Color(0xFFFFB83D),
+    skyStart = Color(0xFFE8523F),
+    skyMid = Color(0xFFFF9654),
+    skyEnd = Color(0xFF5D4CE0),
 )
 
 /**
- * Sunlit Chengdu (Direction A): bright warm sunlit cream canvas, peach-to-sky horizon,
- * crisp white elevated cards, terracotta coral, emerald jade, marigold & royal indigo.
+ * Sunlit Editorial (Day mode): crisp warm gallery paper canvas, pure white sculpted cards
+ * with clean shadows, and saturated jewel accents that let full-bleed color-blocked heroes pop.
  */
 val DaylightPalette = ThemePalette(
     isLight = true,
-    groundTop = Color(0xFFFFC988),
-    ground1 = Color(0xFFFAF5EE),
-    ground2 = Color(0xFFFAF5EE),
-    groundBottom = Color(0xFFF2E9DC),
+    groundTop = Color(0xFFF7F3EC),
+    ground1 = Color(0xFFF7F3EC),
+    ground2 = Color(0xFFF4EFE6),
+    groundBottom = Color(0xFFEEE7DC),
     card = Color(0xFFFFFFFF),
-    cardHigh = Color(0xFFFFFBF6),
+    cardHigh = Color(0xFFF1EBE0),
     cardTop = Color(0xFFFFFFFF),
-    cardBottom = Color(0xFFFFF9F2),
+    cardBottom = Color(0xFFFFFFFF),
     sheet = Color(0xFFFFFFFF),
-    outline = Color(0xFFE0D6C8),
-    muted = Color(0xFF5B627A),
-    ink = Color(0xFF1C2033),
-    tabBar = Color(0xF5FFFFFF),
-    sun = Color(0xFFD97D0C),
+    outline = Color(0xFFE3DACD),
+    muted = Color(0xFF5A6278),
+    ink = Color(0xFF151824),
+    tabBar = Color(0xFAFFFFFF),
+    sun = Color(0xFFE08510),
     onSun = Color(0xFFFFFFFF),
-    rose = Color(0xFFE04877),
+    rose = Color(0xFFDF3E73),
     onRose = Color(0xFFFFFFFF),
-    jade = Color(0xFF0E967E),
-    violet = Color(0xFF5856D6),
-    coral = Color(0xFFE85D4A),
+    jade = Color(0xFF0D9F82),
+    violet = Color(0xFF5D4CE0),
+    coral = Color(0xFFE8523F),
     pearl = Color(0xFF785E3B),
-    mint = Color(0xFF16996A),
-    lantern = Color(0xFFE85D4A),
-    ctaStart = Color(0xFFE85D4A),
-    ctaEnd = Color(0xFFF2913D),
-    skyStart = Color(0xFFFF9E7D),
-    skyMid = Color(0xFFFFC988),
-    skyEnd = Color(0xFFA6D8F5),
+    mint = Color(0xFF0FA67E),
+    lantern = Color(0xFFE8523F),
+    ctaStart = Color(0xFFE8523F),
+    ctaEnd = Color(0xFFF29B2E),
+    skyStart = Color(0xFFE8523F),
+    skyMid = Color(0xFFF59342),
+    skyEnd = Color(0xFF5D4CE0),
 )
 
 /**
@@ -304,68 +304,22 @@ private val LightColors = lightColorScheme(
 @Composable
 fun NextChapterTheme(light: Boolean = false, content: @Composable () -> Unit) {
     Night.active = if (light) DaylightPalette else NightSeaPalette
+    val view = androidx.compose.ui.platform.LocalView.current
+    androidx.compose.runtime.SideEffect {
+        val window = (view.context as? android.app.Activity)?.window ?: return@SideEffect
+        val ctrl = androidx.core.view.WindowCompat.getInsetsController(window, view)
+        // Top heroes are bold color-blocked with crisp white text; navigation bar follows canvas light/dark.
+        ctrl.isAppearanceLightStatusBars = false
+        ctrl.isAppearanceLightNavigationBars = light
+    }
     MaterialTheme(colorScheme = if (light) LightColors else DarkColors, typography = AppTypography, content = content)
 }
 
-/** Luminous Twilight sky canvas with warm sunset-violet ambient bloom and gentle starlight. */
+/** Clean editorial canvas (Sunlit cream by day, Deep Ink by night — stars now live exclusively in Phrase Sky). */
 @Composable
 fun StarryBackdrop(modifier: Modifier = Modifier.fillMaxSize()) {
-    val isLight = Night.isLight
-    val reduceMotion = com.dudlatitat.nextchapter.ui.components.LocalReduceMotion.current
-    val stars = remember {
-        val r = Random(13)
-        List(42) { floatArrayOf(r.nextFloat(), r.nextFloat() * 0.65f, 0.7f + r.nextFloat() * 1.3f, r.nextFloat() * 2f * PI.toFloat()) }
-    }
-    var t by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
-    androidx.compose.runtime.LaunchedEffect(isLight, reduceMotion) {
-        if (isLight || reduceMotion) return@LaunchedEffect
-        val start = System.nanoTime()
-        while (true) {
-            kotlinx.coroutines.delay(100)
-            androidx.compose.runtime.withFrameMillis { }
-            t = (((System.nanoTime() - start) / 1e9 / 9.0) % 1.0 * 2 * PI).toFloat()
-        }
-    }
     val ground = Night.ground
-    val bloomRose = Night.rose
-    val bloomViolet = Night.skyEnd
-    val bloomGold = Night.skyMid
     Canvas(modifier.graphicsLayer()) {
         drawRect(ground)
-        if (!isLight) {
-            // Subtle luminous sunset-twilight ambient aura across top corners so the whole app feels rich & colorful
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(bloomRose.copy(alpha = 0.22f), bloomViolet.copy(alpha = 0.14f), Color.Transparent),
-                    center = Offset(size.width * 0.85f, size.height * 0.04f),
-                    radius = size.width * 0.95f,
-                ),
-                radius = size.width * 0.95f,
-                center = Offset(size.width * 0.85f, size.height * 0.04f),
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(bloomGold.copy(alpha = 0.13f), Color.Transparent),
-                    center = Offset(size.width * 0.12f, size.height * 0.10f),
-                    radius = size.width * 0.75f,
-                ),
-                radius = size.width * 0.75f,
-                center = Offset(size.width * 0.12f, size.height * 0.10f),
-            )
-            stars.forEach { (x, y, sizePx, phase) ->
-                val a = if (reduceMotion) 0.55f else 0.35f + 0.45f * ((sin(t + phase) + 1f) / 2f)
-                drawCircle(Color.White.copy(alpha = a), radius = sizePx * density, center = Offset(x * this.size.width, y * this.size.height))
-            }
-        } else {
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(Night.skyStart.copy(alpha = 0.22f), Night.skyMid.copy(alpha = 0.12f), Color.Transparent),
-                    center = Offset(size.width * 0.85f, size.height * 0.02f),
-                    radius = size.width * 0.95f,
-                ),
-                radius = size.width * 0.95f,
-                center = Offset(size.width * 0.85f, size.height * 0.02f),
-            )
-        }
     }
 }

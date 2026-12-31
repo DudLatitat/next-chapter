@@ -199,10 +199,16 @@ fun NextChapterApp(
         Look(
             mutableStateOf(ui.getBoolean("look.glass", true)),
             mutableStateOf(ui.getBoolean("look.calm", false)),
-            mutableStateOf(ui.getString("look.theme", "dark") ?: "dark"),
+            mutableStateOf(ui.getString("look.theme", "auto") ?: "auto"),
         )
     }
-    val useLight = look.theme.value == "light" || (look.theme.value == "trip" && state.tripModeOn())
+    val localHour = remember { java.time.LocalTime.now().hour }
+    val useLight = when (look.theme.value) {
+        "light" -> true
+        "dark" -> false
+        "trip" -> state.tripModeOn() || localHour in 6..19
+        else -> localHour in 6..19 // Auto: Sunlit Editorial by day, Deep Ink after 8 PM
+    }
     val systemCalm = remember {
         android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
     }
@@ -225,44 +231,9 @@ fun NextChapterApp(
             ProvidePlanNav(planNav) {
                 Box(Modifier.fillMaxSize()) {
                     StarryBackdrop()
-                    Row(Modifier.fillMaxSize().statusBarsPadding()) {
+                    Row(Modifier.fillMaxSize()) {
                         if (wide && !focusMode.value) {
-                            NavigationRail(
-                                containerColor = Night.tabBar,
-                                header = {
-                                    Spacer(Modifier.height(Space.m))
-                                    Box(
-                                        Modifier
-                                            .size(46.dp)
-                                            .clip(CircleShape)
-                                            .background(Night.ctaBrush)
-                                            .pressClick { quickOpen = true },
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Icon(Icons.Rounded.Add, "Quick actions", tint = if (Night.isLight) Color.White else Night.onSun)
-                                    }
-                                },
-                            ) {
-                                Spacer(Modifier.weight(1f))
-                                Tab.entries.forEach { t ->
-                                    val c = t.accent
-                                    NavigationRailItem(
-                                        selected = tab == t,
-                                        onClick = { pick(t) },
-                                        icon = { Icon(t.icon, contentDescription = null) },
-                                        label = { Text(t.label) },
-                                        colors = NavigationRailItemDefaults.colors(
-                                            selectedIconColor = if (Night.isLight) Color.White else Night.onSun,
-                                            selectedTextColor = c,
-                                            indicatorColor = c,
-                                            unselectedIconColor = Night.muted,
-                                            unselectedTextColor = Night.muted,
-                                        ),
-                                        modifier = Modifier.padding(vertical = Space.s),
-                                    )
-                                }
-                                Spacer(Modifier.weight(1f))
-                            }
+                            FloatingFoldRail(current = tab, onPick = pick, onQuick = { quickOpen = true })
                         }
                         AnimatedContent(
                             tab,
@@ -281,7 +252,17 @@ fun NextChapterApp(
                                         onPhrasebook = { startTool = "phrasebook"; tab = Tab.LEARN },
                                         onOpenLife = { tab = Tab.LIFE },
                                         onAPlus = { startAPlus = true; returnToday = true; tab = Tab.LIFE },
-                                        onTool = { startTool = it; returnToday = true; tab = Tab.LEARN },
+                                        onTool = { tId ->
+                                            if (tId.startsWith("deck:")) {
+                                                startDeck = tId.removePrefix("deck:")
+                                                returnToday = true
+                                                tab = Tab.LEARN
+                                            } else {
+                                                startTool = tId
+                                                returnToday = true
+                                                tab = Tab.LEARN
+                                            }
+                                        },
                                         onLifePage = { startLife = it; tab = Tab.LIFE },
                                         onOpenChinese = { tab = Tab.LEARN },
                                     )
@@ -350,7 +331,7 @@ fun NextChapterApp(
                             ) { },
                         ) {
                             StarryBackdrop()
-                            Box(Modifier.fillMaxSize().statusBarsPadding()) {
+                            Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
                                 ReadableWidth { SettingsScreen(state, vm, onBack = { settings = false }) }
                             }
                         }
@@ -364,7 +345,7 @@ fun NextChapterApp(
                     ) {
                         Box(Modifier.fillMaxSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }) {
                             StarryBackdrop()
-                            Box(Modifier.fillMaxSize().statusBarsPadding()) {
+                            Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
                                 ReadableWidth {
                                     SearchScreen(state, vm, onBack = { searching = false }, onDeck = { searching = false; startDeck = it; tab = Tab.LEARN })
                                 }
@@ -453,9 +434,60 @@ fun NextChapterApp(
     }
 }
 
+/** Bespoke detached floating capsule rail for Galaxy Z Fold unfolded inner display. */
+@Composable
+private fun FloatingFoldRail(current: Tab, onPick: (Tab) -> Unit, onQuick: () -> Unit) {
+    val haptic = rememberHaptic()
+    Column(
+        Modifier
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(start = Space.m, top = Space.m, bottom = Space.m, end = Space.xs)
+            .width(74.dp)
+            .clip(RoundedCornerShape(32.dp))
+            .background(Night.tabBar)
+            .border(1.dp, Night.outline.copy(alpha = 0.7f), RoundedCornerShape(32.dp))
+            .padding(vertical = Space.m, horizontal = Space.s),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(Space.s),
+    ) {
+        Box(
+            Modifier
+                .size(48.dp)
+                .clip(CircleShape)
+                .background(Night.ctaBrush)
+                .pressClick(haptic = false) { haptic(HapticKind.Success); onQuick() },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Rounded.Add, "Quick actions", tint = if (Night.isLight) Color.White else Night.onSun)
+        }
+        Spacer(Modifier.weight(1f))
+        Tab.entries.forEach { t ->
+            val selected = t == current
+            val c = t.accent
+            val bg by animateColorAsState(if (selected) c else Color.Transparent, label = "railBg")
+            val fg by animateColorAsState(if (selected) (if (Night.isLight) Color.White else Night.onSun) else Night.muted, label = "railFg")
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(bg)
+                    .pressClick(haptic = false) { haptic(HapticKind.Select); onPick(t) }
+                    .padding(vertical = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Icon(t.icon, t.label, tint = fg)
+                Spacer(Modifier.height(2.dp))
+                Text(t.label, style = MaterialTheme.typography.labelSmall, color = fg, maxLines = 1, softWrap = false)
+            }
+        }
+        Spacer(Modifier.weight(1f))
+    }
+}
+
 /**
  * Detached floating glass capsule dock with Center (+) Quick-Action Orb:
- * [Now] [Speak]  (+)  [Trip] [Life]
+ * [Now] [Speak]  (+)  [Trip] [Life] — safe on narrow Fold cover screens.
  */
 @Composable
 private fun FloatingDock(current: Tab, onPick: (Tab) -> Unit, onQuick: () -> Unit) {
@@ -464,26 +496,26 @@ private fun FloatingDock(current: Tab, onPick: (Tab) -> Unit, onQuick: () -> Uni
     Row(
         Modifier
             .navigationBarsPadding()
-            .padding(horizontal = Space.m, vertical = Space.m)
+            .padding(horizontal = Space.s, vertical = Space.m)
             .fillMaxWidth()
             .clip(CircleShape)
             .background(Night.tabBar)
             .border(
                 1.dp,
-                if (Night.isLight) Night.outline.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.24f),
+                if (Night.isLight) Night.outline.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.14f),
                 CircleShape,
             )
-            .padding(horizontal = Space.s, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+            .padding(horizontal = 6.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        tabs.take(2).forEach { t -> DockTabPill(t, t == current, Modifier.weight(if (t == current) 1.45f else 1f)) { haptic(HapticKind.Select); onPick(t) } }
+        tabs.take(2).forEach { t -> DockTabPill(t, t == current, Modifier.weight(if (t == current) 1.65f else 1f)) { haptic(HapticKind.Select); onPick(t) } }
 
         // Signature Center (+) Quick-Action Orb
         Box(
             Modifier
-                .padding(horizontal = 4.dp)
-                .size(48.dp)
+                .padding(horizontal = 3.dp)
+                .size(46.dp)
                 .clip(CircleShape)
                 .background(Night.ctaBrush)
                 .pressClick(haptic = false) {
@@ -495,7 +527,7 @@ private fun FloatingDock(current: Tab, onPick: (Tab) -> Unit, onQuick: () -> Uni
             Icon(Icons.Rounded.Add, contentDescription = "Quick actions", tint = if (Night.isLight) Color.White else Night.onSun)
         }
 
-        tabs.drop(2).forEach { t -> DockTabPill(t, t == current, Modifier.weight(if (t == current) 1.45f else 1f)) { haptic(HapticKind.Select); onPick(t) } }
+        tabs.drop(2).forEach { t -> DockTabPill(t, t == current, Modifier.weight(if (t == current) 1.65f else 1f)) { haptic(HapticKind.Select); onPick(t) } }
     }
 }
 
@@ -510,18 +542,18 @@ private fun DockTabPill(tab: Tab, selected: Boolean, modifier: Modifier, onClick
     Row(
         modifier
             .animateContentSize(tween(200, easing = Motion.Emph))
-            .heightIn(min = 48.dp)
+            .heightIn(min = 46.dp)
             .clip(CircleShape)
             .background(pillBg)
             .pressClick(haptic = false, onClick = onClick)
-            .padding(horizontal = Space.s),
+            .padding(horizontal = 8.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(tab.icon, contentDescription = tab.label, tint = fg)
         if (selected) {
-            Spacer(Modifier.width(5.dp))
-            Text(tab.label, style = MaterialTheme.typography.labelLarge, color = fg, maxLines = 1)
+            Spacer(Modifier.width(4.dp))
+            Text(tab.label, style = MaterialTheme.typography.labelMedium, color = fg, maxLines = 1, softWrap = false)
         }
     }
 }

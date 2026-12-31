@@ -27,9 +27,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.IntOffset
+import com.dudlatitat.nextchapter.ui.components.FullBleedHero
+import kotlin.math.roundToInt
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -179,7 +185,7 @@ fun LearnScreen(
         lastDest = dest
     }
 
-    SubNav(dest, isRoot = { it == "overview" }, label = "learn") { d ->
+    SubNav(dest, isRoot = { it == "overview" }, label = "learn", fullBleed = { it == "tool:sky" }) { d ->
         when {
             d == "calibrate" -> CalibrateScreen(vm, onDone = { calibrating = false })
             d == "review" -> Review(state, vm, onClose = { reviewing = false }, onCalibrate = { calibrating = true })
@@ -192,7 +198,7 @@ fun LearnScreen(
                     tName == "lookup" -> { val nav = LocalAppNav.current; LaunchedEffect(Unit) { tool = null; nav.openSearch() } }
                     tName == "blitz" -> BlitzScreen(state, vm, onBack = { tool = null })
                     tName == "sky" -> ConstellationScreen(state, vm, onBack = { tool = null })
-                    tName == "dialogues" -> DialoguesScreen(vm, onBack = { tool = "dinner" }, onCalibrate = { calibrating = true })
+                    tName == "dialogues" -> DialoguesScreen(vm, onBack = { tool = null }, onCalibrate = { calibrating = true })
                     tName == "writing" -> WritingScreen(state, vm, onBack = { tool = null })
                     tName == "drive" -> DriveScreen(vm, onBack = { tool = null })
                     tName == "path" -> PathScreen(state, vm, onBack = { tool = null })
@@ -263,148 +269,149 @@ private fun Overview(
 
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = screenGutter(),
-            end = screenGutter(),
-            top = Space.m,
-            bottom = if (wide) Space.xl else Space.dockClear,
-        ),
+        contentPadding = PaddingValues(bottom = if (wide) Space.xl else Space.dockClear),
         verticalArrangement = Arrangement.spacedBy(Space.card),
     ) {
-        // Clean Speak Header
+        // Full-Bleed Emerald-Teal Speak Studio Hero + Integrated 3-Mode Switcher
         item {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Speak Chinese", style = MaterialTheme.typography.headlineLarge, color = Night.ink)
-                    Text(
-                        buildString {
-                            if (realUnique > 0) append("★ $realUnique said for real · ")
-                            append(if (streak > 0) "${streak}d streak" else "${state.cards.count { !it.isNew }} phrases started")
-                        },
-                        style = MonoStyle.copy(fontSize = 12.sp),
-                        color = Night.jade,
-                    )
-                }
-                HeaderCircleButton(onAdd) { Icon(Icons.Rounded.Add, "Add phrase", tint = Night.jade) }
-                Spacer(Modifier.width(Space.s))
-                HeaderCircleButton(nav.openSearch) { Icon(Icons.Rounded.Search, "Search", tint = Night.ink) }
-                Spacer(Modifier.width(Space.s))
-                HeaderCircleButton(nav.openSettings) { Icon(Icons.Rounded.Settings, "Settings", tint = Night.ink) }
-            }
-        }
-
-        // 3-Mode Segmented Rail: Journey | Decks | Practice Lab
-        item {
-            val labels = listOf("Journey", "Decks", "Practice Lab")
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(CircleShape)
-                    .background(Night.card)
-                    .border(1.dp, Night.outline.copy(alpha = 0.65f), CircleShape)
-                    .padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                labels.forEachIndexed { idx, label ->
-                    val active = subTab == idx
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .clip(CircleShape)
-                            .background(if (active) Night.jade else Color.Transparent)
-                            .pressClick { subTab = idx }
-                            .padding(vertical = 10.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
+            FullBleedHero(colors = listOf(Color(0xFF0C9E80), Color(0xFF0E7C94), Color(0xFF1A4F8B))) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Speak Chinese", style = MaterialTheme.typography.headlineLarge, color = Color.White)
                         Text(
-                            label,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = if (active) (if (Night.isLight) Color.White else Night.onSun) else Night.muted,
-                            maxLines = 1,
+                            buildString {
+                                if (realUnique > 0) append("★ $realUnique said for real · ")
+                                append(if (streak > 0) "${streak}d streak" else "${state.cards.count { !it.isNew }} phrases started")
+                            },
+                            style = MonoStyle.copy(fontSize = 12.sp),
+                            color = Color(0xFFFFE599),
                         )
+                    }
+                    HeaderCircleButton(onAdd, onColor = true) { Icon(Icons.Rounded.Add, "Add phrase", tint = Color.White) }
+                    Spacer(Modifier.width(Space.s))
+                    HeaderCircleButton(nav.openSearch, onColor = true) { Icon(Icons.Rounded.Search, "Search", tint = Color.White) }
+                    Spacer(Modifier.width(Space.s))
+                    HeaderCircleButton(nav.openSettings, onColor = true) { Icon(Icons.Rounded.Settings, "Settings", tint = Color.White) }
+                }
+
+                Spacer(Modifier.height(Space.l))
+
+                // Integrated 3-mode switcher on emerald hero
+                val labels = listOf("Journey", "Decks", "Practice Lab")
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.22f))
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    labels.forEachIndexed { idx, label ->
+                        val active = subTab == idx
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .clip(CircleShape)
+                                .background(if (active) Color.White else Color.Transparent)
+                                .pressClick { subTab = idx }
+                                .padding(vertical = 10.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                label,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (active) Color(0xFF0E3A40) else Color.White.copy(alpha = 0.85f),
+                                maxLines = 1,
+                            )
+                        }
                     }
                 }
             }
         }
 
         when (subTab) {
-            // MODE 1: JOURNEY (Pinned Review + Blitz Banner, Duolingo-Style Winding Course Path, Living Constellation)
+            // MODE 1: JOURNEY (Pinned Review Banner, True Bezier Winding Path, Living Constellation)
             0 -> {
                 item {
-                    val slice = remember(state, day) { DayPlan.slice(state, day) }
-                    val reviewed = state.days[day]?.reviews ?: 0
-                    val left = (slice - reviewed).coerceAtLeast(0)
-                    val bannerShape = RoundedCornerShape(Radius.xl)
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(bannerShape)
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(Night.jade.copy(alpha = 0.28f), Night.skyEnd.copy(alpha = 0.20f), Night.card),
-                                ),
-                            )
-                            .border(1.dp, Night.jade.copy(alpha = 0.44f), bannerShape)
-                            .padding(Space.l),
-                        verticalArrangement = Arrangement.spacedBy(Space.m),
-                    ) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    when {
-                                        queue.isEmpty() -> "Reviews caught up ✓"
-                                        left > 0 -> "$left reviews ready"
-                                        else -> "Today's slice complete ✓"
-                                    },
-                                    style = MaterialTheme.typography.titleLarge,
-                                    color = Night.ink,
-                                )
-                                Text(
-                                    if (queue.isEmpty()) "Run a 60s Blitz or advance the path below"
-                                    else "Say mode · about ${maxOf(1, left / 2)} min",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = Night.muted,
-                                )
-                            }
-                            Spacer(Modifier.width(Space.s))
-                            Box(
-                                Modifier
-                                    .clip(CircleShape)
-                                    .background(Night.ctaBrush)
-                                    .pressClick { if (queue.isEmpty()) onTool("blitz") else onReview() }
-                                    .padding(horizontal = Space.l, vertical = 11.dp),
-                            ) {
-                                Text(
-                                    if (queue.isEmpty()) "Blitz ⚡" else "Practice",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = if (Night.isLight) Color.White else Night.onSun,
-                                )
-                            }
-                        }
+                    Centered(if (wide) 980.dp else 760.dp) {
+                        Box(Modifier.padding(horizontal = screenGutter())) {
+                            val slice = remember(state, day) { DayPlan.slice(state, day) }
+                            val reviewed = state.days[day]?.reviews ?: 0
+                            val left = (slice - reviewed).coerceAtLeast(0)
+                            GlassCard {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            when {
+                                                queue.isEmpty() -> "Reviews caught up ✓"
+                                                left > 0 -> "$left reviews ready"
+                                                else -> "Today's slice complete ✓"
+                                            },
+                                            style = MaterialTheme.typography.titleLarge,
+                                            color = Night.ink,
+                                        )
+                                        Text(
+                                            if (queue.isEmpty()) "Run a 60s Blitz or advance the path below"
+                                            else "Say mode · about ${maxOf(1, left / 2)} min",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = Night.muted,
+                                        )
+                                    }
+                                    Spacer(Modifier.width(Space.s))
+                                    Box(
+                                        Modifier
+                                            .clip(CircleShape)
+                                            .background(Night.ctaBrush)
+                                            .pressClick { if (queue.isEmpty()) onTool("blitz") else onReview() }
+                                            .padding(horizontal = Space.l, vertical = 11.dp),
+                                    ) {
+                                        Text(
+                                            if (queue.isEmpty()) "60s Blitz ⚡" else "Practice",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = if (Night.isLight) Color.White else Night.onSun,
+                                        )
+                                    }
+                                }
 
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                            Pill(
-                                if (state.blitzBest > 0) "⚡ 60s Blitz · best ${state.blitzBest}" else "⚡ 60-Second Blitz",
-                                Night.coral,
-                                onClick = { onTool("blitz") },
-                            )
-                            if (doneToday > 0) Pill("↻ Redo ($doneToday)", Night.sun, onClick = onRedo)
-                            Pill("🚗 Drive mode", Night.violet, onClick = { onTool("drive") })
+                                FlowRow(
+                                    Modifier.padding(top = Space.m),
+                                    horizontalArrangement = Arrangement.spacedBy(Space.s),
+                                    verticalArrangement = Arrangement.spacedBy(Space.xs),
+                                ) {
+                                    if (queue.isNotEmpty()) {
+                                        Pill(
+                                            if (state.blitzBest > 0) "⚡ 60s Blitz · ${state.blitzBest}" else "⚡ 60s Blitz",
+                                            Night.coral,
+                                            onClick = { onTool("blitz") },
+                                        )
+                                    }
+                                    if (doneToday > 0) Pill("↻ Redo ($doneToday)", Night.sun, onClick = onRedo)
+                                    Pill("🚗 Drive mode", Night.violet, onClick = { onTool("drive") })
+                                }
+                            }
                         }
                     }
                 }
 
-                // Duolingo-Style Winding Course Path
+                // True Cubic-Bezier Winding Course Path
                 item {
-                    WindingCoursePath(
-                        state = state,
-                        onOpenPack = { packId -> onTool("path:$packId") },
-                    )
+                    Centered(if (wide) 980.dp else 760.dp) {
+                        Box(Modifier.padding(horizontal = screenGutter())) {
+                            WindingCoursePath(
+                                state = state,
+                                onOpenPack = { packId -> onTool("path:$packId") },
+                            )
+                        }
+                    }
                 }
 
                 // Interactive Living Phrase Constellation Preview
                 item {
-                    MiniConstellationCard(state = state, onOpen = { onTool("sky") })
+                    Centered(if (wide) 980.dp else 760.dp) {
+                        Box(Modifier.padding(horizontal = screenGutter())) {
+                            MiniConstellationCard(state = state, onOpen = { onTool("sky") })
+                        }
+                    }
                 }
             }
 
@@ -413,22 +420,31 @@ private fun Overview(
                 val visible = Decks.filter { d -> d.id != "mine" || state.cards.any { it.deck == "mine" } }
                 val cols = if (wide) 3 else 2
                 item {
-                    Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
-                        visible.chunked(cols).forEach { row ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-                                row.forEach { deck -> DeckTile(deck, state, Modifier.weight(1f)) { onDeck(deck.id) } }
-                                repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
+                    Centered(if (wide) 980.dp else 760.dp) {
+                        Column(
+                            Modifier.padding(horizontal = screenGutter()),
+                            verticalArrangement = Arrangement.spacedBy(Space.s),
+                        ) {
+                            visible.chunked(cols).forEach { row ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                                    row.forEach { deck -> DeckTile(deck, state, Modifier.weight(1f)) { onDeck(deck.id) } }
+                                    repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
+                                }
                             }
                         }
                     }
                 }
                 item {
-                    ReadyLadder(state) { t ->
-                        when {
-                            t.startsWith("deck:") -> onDeck(t.removePrefix("deck:"))
-                            t.startsWith("talk:") -> onTool("dinner")
-                            t.startsWith("texts:") -> onTool("texts")
-                            else -> onTool(t)
+                    Centered(if (wide) 980.dp else 760.dp) {
+                        Box(Modifier.padding(horizontal = screenGutter())) {
+                            ReadyLadder(state) { t ->
+                                when {
+                                    t.startsWith("deck:") -> onDeck(t.removePrefix("deck:"))
+                                    t.startsWith("talk:") -> onTool("dinner")
+                                    t.startsWith("texts:") -> onTool("texts")
+                                    else -> onTool(t)
+                                }
+                            }
                         }
                     }
                 }
@@ -437,69 +453,68 @@ private fun Overview(
             // MODE 3: PRACTICE LAB (4 Vibrant Situation Studios + Tones & Heatmap)
             else -> {
                 item {
-                    PracticeStudioCard(
-                        title = "Speed & Commute",
-                        subtitle = "Instant sprints, hands-free audio & quiet work drills",
-                        accent = Night.coral,
-                        chips = listOf(
-                            "⚡ 60s Blitz" to { onTool("blitz") },
-                            "Drive mode" to { onTool("drive") },
-                            "Quiet break" to { onTool("quiet") },
-                            "Redo today" to onRedo,
-                        ),
-                    )
-                }
-                item {
-                    PracticeStudioCard(
-                        title = "Real Conversations",
-                        subtitle = "WeChat texting, family dinner & gaming callouts",
-                        accent = Night.rose,
-                        chips = listOf(
-                            "WeChat Texts" to { onTool("texts") },
-                            "Typing sprint" to { onTool("sprint") },
-                            "Family dinner" to { onTool("dinner") },
-                            "Dialogues" to { onTool("dialogues") },
-                            "IDV Callouts" to { onTool("callouts") },
-                            "Her family map" to { onTool("family") },
-                        ),
-                    )
-                }
-                item {
-                    PracticeStudioCard(
-                        title = "Ears, Tones & Sky",
-                        subtitle = "Pitch coaching, price/time listening & star galaxy",
-                        accent = Night.jade,
-                        chips = listOf(
-                            "Tone coach" to { onTool("tones") },
-                            "Number ears ¥" to { onTool("numbers") },
-                            "Placement test" to { onTool("placement") },
-                            "Living Sky ✦" to { onTool("sky") },
-                        ),
-                    )
-                }
-                item {
-                    PracticeStudioCard(
-                        title = "Read, Write & Build",
-                        subtitle = "Sentence building, Hanzi anatomy & phrasebook",
-                        accent = Night.sun,
-                        chips = listOf(
-                            "Build 造句" to { onTool("build") },
-                            "Characters 汉字" to { onTool("chars") },
-                            "Spot look-alikes" to { onTool("spot") },
-                            "Stroke writing" to { onTool("writing") },
-                            "Stories" to { onTool("stories") },
-                            "Grammar" to { onTool("grammar") },
-                            "Phrasebook" to { onTool("phrasebook") },
-                            "Etiquette" to { onTool("culture") },
-                            "Prayer ladder" to { onTool("prayer") },
-                        ),
-                    )
-                }
-                item {
-                    GlassCard {
-                        WeakTones(state, onDrill)
-                        Spacer(Modifier.height(Space.m))
-                        ChineseProgress(state, onOpenDeck = onDeck)
+                    Centered(if (wide) 980.dp else 760.dp) {
+                        Column(
+                            Modifier.padding(horizontal = screenGutter()),
+                            verticalArrangement = Arrangement.spacedBy(Space.card),
+                        ) {
+                            PracticeStudioCard(
+                                title = "Speed & Commute",
+                                subtitle = "Instant sprints, hands-free audio & quiet work drills",
+                                accent = Night.coral,
+                                chips = listOf(
+                                    "⚡ 60s Blitz" to { onTool("blitz") },
+                                    "Drive mode" to { onTool("drive") },
+                                    "Quiet break" to { onTool("quiet") },
+                                    "Redo today" to onRedo,
+                                ),
+                            )
+                            PracticeStudioCard(
+                                title = "Real Conversations",
+                                subtitle = "WeChat texting, family dinner & gaming callouts",
+                                accent = Night.rose,
+                                chips = listOf(
+                                    "WeChat Texts" to { onTool("texts") },
+                                    "Typing sprint" to { onTool("sprint") },
+                                    "Family dinner" to { onTool("dinner") },
+                                    "Dialogues" to { onTool("dialogues") },
+                                    "IDV Callouts" to { onTool("callouts") },
+                                    "Her family map" to { onTool("family") },
+                                ),
+                            )
+                            PracticeStudioCard(
+                                title = "Ears, Tones & Sky",
+                                subtitle = "Pitch coaching, price/time listening & star galaxy",
+                                accent = Night.jade,
+                                chips = listOf(
+                                    "Tone coach" to { onTool("tones") },
+                                    "Number ears ¥" to { onTool("numbers") },
+                                    "Placement test" to { onTool("placement") },
+                                    "Living Sky ✦" to { onTool("sky") },
+                                ),
+                            )
+                            PracticeStudioCard(
+                                title = "Read, Write & Build",
+                                subtitle = "Sentence building, Hanzi anatomy & phrasebook",
+                                accent = Night.sun,
+                                chips = listOf(
+                                    "Build 造句" to { onTool("build") },
+                                    "Characters 汉字" to { onTool("chars") },
+                                    "Spot look-alikes" to { onTool("spot") },
+                                    "Stroke writing" to { onTool("writing") },
+                                    "Stories" to { onTool("stories") },
+                                    "Grammar" to { onTool("grammar") },
+                                    "Phrasebook" to { onTool("phrasebook") },
+                                    "Etiquette" to { onTool("culture") },
+                                    "Prayer ladder" to { onTool("prayer") },
+                                ),
+                            )
+                            GlassCard {
+                                WeakTones(state, onDrill)
+                                Spacer(Modifier.height(Space.m))
+                                ChineseProgress(state, onOpenDeck = onDeck)
+                            }
+                        }
                     }
                 }
             }
@@ -507,14 +522,21 @@ private fun Overview(
     }
 }
 
-/** Duolingo-style Winding Stepping-Stone Course Path across all 12 real Conversation Packs. */
+/**
+ * True Cubic-Bezier Winding Course Path:
+ * One shared coordinate system computes exact circle centers for BOTH the glowing S-curve spine
+ * and each PathStepNode, so the path connects dead-center through all 12 circles on Phone and Fold.
+ */
 @Composable
 private fun WindingCoursePath(state: AppState, onOpenPack: (String) -> Unit) {
     val packs = Path.packs
     val (doneCount, total) = Path.progress(state)
     val nextId = Path.next(state)?.id
     val pct = if (total == 0) 0 else (doneCount * 100) / total
-    val offsets = listOf(0.22f, 0.54f, 0.76f, 0.52f, 0.24f, 0.50f, 0.74f, 0.48f, 0.22f, 0.54f, 0.74f, 0.48f)
+    // Clean left / right alternating S-curve fractions (circles never overlap labels!)
+    val xFracs = listOf(0.16f, 0.84f, 0.16f, 0.84f, 0.16f, 0.84f, 0.16f, 0.84f, 0.16f, 0.84f, 0.16f, 0.84f)
+    val rowHeight = 82.dp
+    val nodeSize = 62.dp
 
     GlassCard {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -526,74 +548,75 @@ private fun WindingCoursePath(state: AppState, onOpenPack: (String) -> Unit) {
         }
         Spacer(Modifier.height(Space.m))
 
-        // Winding vertical node ladder with drawn dashed path spine
-        val rowHeight = 76.dp
         BoxWithConstraints(Modifier.fillMaxWidth().height(rowHeight * packs.size)) {
-            val wPx = constraints.maxWidth.toFloat()
-            val dash = remember { PathEffect.dashPathEffect(floatArrayOf(12f, 12f), 0f) }
+            val totalW = maxWidth
+            val dash = remember { PathEffect.dashPathEffect(floatArrayOf(14f, 12f), 0f) }
 
+            // Smooth S-curve Bezier spine connecting exact circle centers
             Canvas(Modifier.fillMaxSize()) {
                 val stepY = size.height / packs.size
                 for (i in 0 until packs.lastIndex) {
-                    val x1 = offsets[i % offsets.size] * size.width
+                    val x1 = xFracs[i % xFracs.size] * size.width
                     val y1 = stepY * i + stepY * 0.5f
-                    val x2 = offsets[(i + 1) % offsets.size] * size.width
+                    val x2 = xFracs[(i + 1) % xFracs.size] * size.width
                     val y2 = stepY * (i + 1) + stepY * 0.5f
+                    val midY = (y1 + y2) * 0.5f
+                    val curve = androidx.compose.ui.graphics.Path().apply {
+                        moveTo(x1, y1)
+                        cubicTo(x1, midY, x2, midY, x2, y2)
+                    }
                     val completed = packs[i].id in state.pathDone
-                    drawLine(
-                        color = if (completed) Night.jade.copy(alpha = 0.65f) else Night.outline.copy(alpha = 0.45f),
-                        start = Offset(x1, y1),
-                        end = Offset(x2, y2),
-                        strokeWidth = 3.dp.toPx(),
-                        pathEffect = if (completed) null else dash,
+                    drawPath(
+                        path = curve,
+                        color = if (completed) Night.jade.copy(alpha = 0.72f) else Night.outline.copy(alpha = 0.55f),
+                        style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, pathEffect = if (completed) null else dash),
                     )
                 }
             }
 
-            Column(Modifier.fillMaxSize()) {
-                packs.forEachIndexed { idx, pack ->
-                    val done = pack.id in state.pathDone
-                    val active = pack.id == nextId
-                    val frac = offsets[idx % offsets.size]
-                    val leftWeight = frac.coerceIn(0.14f, 0.78f)
-                    val alignRight = frac > 0.56f
+            // Place every node circle & its label cleanly beside its exact S-curve coordinate
+            packs.forEachIndexed { idx, pack ->
+                val done = pack.id in state.pathDone
+                val active = pack.id == nextId
+                val frac = xFracs[idx % xFracs.size]
+                val onRight = frac > 0.5f
+                val nodeLeft = (totalW * frac) - (nodeSize / 2)
+                val rowTop = rowHeight * idx
 
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(rowHeight)
-                            .pressClick { onOpenPack(pack.id) },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (alignRight) {
-                            Column(
-                                Modifier.weight(1f).padding(end = Space.m),
-                                horizontalAlignment = Alignment.End,
-                            ) {
-                                Text(pack.title, style = MaterialTheme.typography.titleSmall, color = if (active) Night.ink else Night.ink.copy(alpha = 0.88f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(
-                                    if (active) "Up next · ${pack.zh}" else if (done) "Completed · ${pack.zh}" else pack.zh,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = if (active) Night.sun else if (done) Night.jade else Night.muted,
-                                    maxLines = 1,
-                                )
-                            }
-                            PathStepNode(idx + 1, pack.zh.take(1), done, active)
-                            Spacer(Modifier.width(((1f - leftWeight) * (wPx / 6f)).dp.coerceIn(12.dp, 48.dp)))
-                        } else {
-                            Spacer(Modifier.width((leftWeight * 68f).dp.coerceIn(8.dp, 54.dp)))
-                            PathStepNode(idx + 1, pack.zh.take(1), done, active)
-                            Column(Modifier.weight(1f).padding(start = Space.m)) {
-                                Text(pack.title, style = MaterialTheme.typography.titleSmall, color = if (active) Night.ink else Night.ink.copy(alpha = 0.88f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(
-                                    if (active) "Up next · ${pack.zh}" else if (done) "Completed · ${pack.zh}" else pack.zh,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = if (active) Night.sun else if (done) Night.jade else Night.muted,
-                                    maxLines = 1,
-                                )
-                            }
-                        }
-                    }
+                // Circle node positioned at exact Bezier anchor
+                Box(
+                    Modifier
+                        .offset(x = nodeLeft, y = rowTop + (rowHeight - nodeSize) / 2)
+                        .pressClick { onOpenPack(pack.id) },
+                ) {
+                    PathStepNode(idx + 1, pack.zh.take(1), done, active)
+                }
+
+                // Label positioned cleanly on the opposite side of the node (never crossed by curve!)
+                val labelStart = if (onRight) 12.dp else (nodeLeft + nodeSize + Space.m)
+                val labelWidth = (if (onRight) (nodeLeft - 24.dp) else (totalW - labelStart - 12.dp)).coerceAtLeast(100.dp)
+                Column(
+                    Modifier
+                        .offset(x = labelStart, y = rowTop)
+                        .width(labelWidth)
+                        .height(rowHeight)
+                        .pressClick { onOpenPack(pack.id) },
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = if (onRight) Alignment.End else Alignment.Start,
+                ) {
+                    Text(
+                        pack.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = if (active) Night.ink else Night.ink.copy(alpha = 0.90f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        if (active) "Up next · ${pack.zh}" else if (done) "Completed · ${pack.zh}" else pack.zh,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (active) Night.coral else if (done) Night.jade else Night.muted,
+                        maxLines = 1,
+                    )
                 }
             }
         }

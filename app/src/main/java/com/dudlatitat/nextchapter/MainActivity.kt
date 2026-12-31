@@ -29,9 +29,7 @@ class MainActivity : ComponentActivity() {
             openGo.value = intent.getStringExtra(EXTRA_GO)
         }
         setContent {
-            NextChapterTheme {
-                NextChapterApp(vm, openStudy.value, onStudyOpened = { openStudy.value = false }, openToday = openToday.value, onTodayOpened = { openToday.value = false }, openGo = openGo.value, onGoOpened = { openGo.value = null })
-            }
+            NextChapterApp(vm, openStudy.value, onStudyOpened = { openStudy.value = false }, openToday = openToday.value, onTodayOpened = { openToday.value = false }, openGo = openGo.value, onGoOpened = { openGo.value = null })
         }
     }
 

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,7 +19,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.graphics.graphicsLayer
+import com.dudlatitat.nextchapter.ui.components.FullBleedHero
+import kotlin.math.absoluteValue
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -171,40 +176,33 @@ fun TodayScreen(
     val feedback = LocalFeedback.current
     val haptic = rememberHaptic()
 
-    val leftPane: @Composable () -> Unit = {
-        // 1. Borderless Greeting Header
+    val heroStage: @Composable () -> Unit = {
         val greeting = when (part) {
             Life.Part.MORNING -> "Good morning"
             Life.Part.PLAN, Life.Part.CALL -> "Good evening"
             else -> "Good afternoon"
         } + state.myName.trim().let { if (it.isNotEmpty()) ", $it" else "" }
 
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(LocalDate.now().format(dateFmt), style = MaterialTheme.typography.labelLarge, color = Night.muted)
-                Text(greeting, style = MaterialTheme.typography.headlineLarge, color = Night.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            HeaderCircleButton(openSearch) { Icon(Icons.Rounded.Search, "Search", tint = Night.ink) }
-            Spacer(Modifier.width(Space.s))
-            HeaderCircleButton(onSettings) { Icon(Icons.Rounded.Settings, "Settings", tint = Night.ink) }
-        }
-
-        // 2. Interactive Two-Skies Time-Travel Horizon Card
-        TwoSkiesHorizonCard(
+        TwoSkiesFullBleedHero(
+            greeting = greeting,
             state = state,
             vm = vm,
             minute = minute,
-            onTrip = onStudy,
+            onSearch = openSearch,
+            onSettings = onSettings,
+            onTrip = { onTool("deck:trip") },
         )
+    }
 
+    val leftPane: @Composable () -> Unit = {
         if (state.tripModeOn()) TripModeCard(state, vm, onPhrasebook)
         if (!calm) ExamDayCard(state, vm, onWarmUp = onAPlus)
 
-        // 3. Center-Stage Swipeable Mission Deck (or Calm Call-Time Card)
+        // Center-Stage Peeking Swipeable Mission Deck (or Calm Call-Time Card)
         if (calm) {
             CallTimeStageCard(
                 herName = state.herName.trim().ifEmpty { "her" },
-                onQuickSave = openSearch,
+                onQuickSave = { onTool("add") },
             )
         } else {
             SwipeableQuestDeck(
@@ -284,7 +282,7 @@ fun TodayScreen(
             ) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text(if (tonight != null) "Say tonight" else "Daily phrase", style = MaterialTheme.typography.labelMedium, color = Night.rose)
-                    Icon(Icons.Rounded.PlayArrow, "Speak", tint = Night.rose, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.PlayArrow, "Play phrase", tint = Night.rose, modifier = Modifier.size(18.dp))
                 }
                 Spacer(Modifier.height(Space.xs))
                 Text(sayHanzi, style = MaterialTheme.typography.titleLarge, color = Night.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -353,12 +351,19 @@ fun TodayScreen(
         Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .readable(if (wide) 1100.dp else 720.dp)
-            .padding(horizontal = screenGutter())
-            .padding(top = Space.m, bottom = if (wide) Space.xl else Space.dockClear),
-        verticalArrangement = Arrangement.spacedBy(Space.card),
+            .padding(bottom = if (wide) Space.xl else Space.dockClear),
+        verticalArrangement = Arrangement.spacedBy(Space.l),
     ) {
-        if (wide) TwoPanes(leftPane, rightPane, leftWeight = 1.12f) else { leftPane(); rightPane() }
+        heroStage()
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .readable(if (wide) 1100.dp else 720.dp)
+                .padding(horizontal = screenGutter()),
+            verticalArrangement = Arrangement.spacedBy(Space.card),
+        ) {
+            if (wide) TwoPanes(leftPane, rightPane, leftWeight = 1.12f) else { leftPane(); rightPane() }
+        }
     }
 
     if (prayerOpen) {
@@ -409,16 +414,19 @@ fun TodayScreen(
 }
 
 /**
- * Interactive Two-Skies Horizon Card:
- * Shows Chengdu's real live sky + sun/moon horizon arc + 24-hour interactive Time-Travel Scrubber
- * so you can slide forward/backward to compare your time vs. her time instantly.
+ * Full-Bleed Color-Blocked Two-Skies Live Horizon Stage (bleeds seamlessly behind status bar at y = 0):
+ * Shows Greeting, Search/Settings circles, Chengdu live clock, horizon sun/moon arc,
+ * and interactive 24-hour Time-Travel Scrubber.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TwoSkiesHorizonCard(
+private fun TwoSkiesFullBleedHero(
+    greeting: String,
     state: AppState,
     vm: MainViewModel,
     @Suppress("UNUSED_PARAMETER") minute: Long,
+    onSearch: () -> Unit,
+    onSettings: () -> Unit,
     onTrip: () -> Unit,
 ) {
     var scrubOpen by remember { mutableStateOf(false) }
@@ -433,48 +441,45 @@ private fun TwoSkiesHorizonCard(
     val streak = remember(state, day) { Stats.streak(state, day) }
     val skyPhase = HerSky.phase(herMin)
     val liveSkyColor by animateColorAsState(Color(HerSky.color(herMin)), tween(600), label = "liveSky")
-    val shape = RoundedCornerShape(Radius.xl)
     val herName = state.herName.trim().ifEmpty { "Chengdu" }
 
-    val domeBrush = if (Night.isLight) {
-        Brush.linearGradient(listOf(Night.skyStart, Night.skyMid, Night.skyEnd.copy(alpha = 0.85f)))
-    } else {
-        Brush.linearGradient(
-            listOf(
-                Night.skyStart.copy(alpha = 0.54f),
-                liveSkyColor.copy(alpha = 0.72f),
-                Night.skyEnd.copy(alpha = 0.36f),
-            ),
-        )
-    }
+    val heroColors = listOf(
+        Color(0xFFE8523F),
+        Color(0xFFD94A76),
+        Color(0xFF4C3FB8),
+    )
 
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(if (Night.isLight) Color.White else Night.groundTop)
-            .background(domeBrush)
-            .border(1.dp, if (Night.isLight) Color.White.copy(alpha = 0.7f) else Color.White.copy(alpha = 0.24f), shape)
-            .padding(horizontal = Space.x, vertical = Space.l),
-    ) {
+    FullBleedHero(colors = heroColors) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(LocalDate.now().format(dateFmt), style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.80f))
+                Text(greeting, style = MaterialTheme.typography.headlineMedium, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            HeaderCircleButton(onSearch, onColor = true) { Icon(Icons.Rounded.Search, "Search", tint = Color.White) }
+            Spacer(Modifier.width(Space.s))
+            HeaderCircleButton(onSettings, onColor = true) { Icon(Icons.Rounded.Settings, "Settings", tint = Color.White) }
+        }
+
+        Spacer(Modifier.height(Space.l))
+
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
                 Text(
                     "$herName · ${NowPlan.herPart(baseNow)} ${skyPhase.emoji}",
                     style = MaterialTheme.typography.labelLarge,
-                    color = Night.ink.copy(alpha = 0.90f),
+                    color = Color.White.copy(alpha = 0.90f),
                 )
                 Text(
                     her.format(clockFmt),
-                    style = MonoStyle.copy(fontSize = 38.sp, lineHeight = 42.sp, fontWeight = FontWeight.Black),
-                    color = Night.ink,
+                    style = MonoStyle.copy(fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.Black),
+                    color = Color.White,
                     maxLines = 1,
                 )
                 Text(
                     (if (shiftMins == 0L) "Here " else "Preview here ") + baseNow.format(clockFmt) +
                         Life.herDayWord(baseNow).let { if (it.isBlank() || it == "today") "" else " · her $it" },
                     style = MaterialTheme.typography.bodySmall,
-                    color = Night.ink.copy(alpha = 0.76f),
+                    color = Color.White.copy(alpha = 0.80f),
                     maxLines = 1,
                 )
             }
@@ -483,17 +488,17 @@ private fun TwoSkiesHorizonCard(
                     Box(
                         Modifier
                             .clip(CircleShape)
-                            .background(if (Night.isLight) Color.White.copy(alpha = 0.75f) else Color.White.copy(alpha = 0.18f))
-                            .border(1.dp, Color.White.copy(alpha = 0.30f), CircleShape)
+                            .background(Color.White.copy(alpha = 0.22f))
+                            .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape)
                             .padding(horizontal = Space.m, vertical = 5.dp),
                     ) {
-                        Text("🔥 ${streak}d streak", style = MonoStyle.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold), color = Night.ink)
+                        Text("🔥 ${streak}d streak", style = MonoStyle.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold), color = Color.White)
                     }
                 }
                 Box(
                     Modifier
                         .clip(CircleShape)
-                        .background(if (scrubOpen) Night.sun else Color.Black.copy(alpha = if (Night.isLight) 0.08f else 0.22f))
+                        .background(if (scrubOpen) Color(0xFFFFD166) else Color.Black.copy(alpha = 0.24f))
                         .pressClick {
                             if (scrubOpen) {
                                 scrubOpen = false
@@ -502,12 +507,12 @@ private fun TwoSkiesHorizonCard(
                                 scrubOpen = true
                             }
                         }
-                        .padding(horizontal = Space.m, vertical = 5.dp),
+                        .padding(horizontal = Space.m, vertical = 6.dp),
                 ) {
                     Text(
                         if (scrubOpen) "Reset now" else "Time travel",
                         style = MonoStyle.copy(fontSize = 11.5.sp, fontWeight = FontWeight.Bold),
-                        color = if (scrubOpen) Night.onSun else Night.ink,
+                        color = if (scrubOpen) Color(0xFF141322) else Color.White,
                     )
                 }
             }
@@ -515,10 +520,8 @@ private fun TwoSkiesHorizonCard(
 
         Spacer(Modifier.height(Space.s))
 
-        // Horizon Sun/Moon Arc + Golden Call Window Marker
+        // Horizon Sun/Moon Arc
         val arcProgress = (herMin / 1440f).coerceIn(0.04f, 0.96f)
-        val arcColor = if (Night.isLight) Night.ink.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.42f)
-        val orbColor = if (Night.isLight) Color.White else Night.sun
         Canvas(Modifier.fillMaxWidth().height(26.dp)) {
             val w = size.width
             val h = size.height
@@ -528,23 +531,23 @@ private fun TwoSkiesHorizonCard(
                 moveTo(startX, h - 4f)
                 quadraticTo(w * 0.5f, -6f, endX, h - 4f)
             }
-            drawPath(path, arcColor, style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round))
+            drawPath(path, Color.White.copy(alpha = 0.42f), style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round))
             val t = arcProgress
             val inv = 1f - t
             val cx = inv * inv * startX + 2f * inv * t * (w * 0.5f) + t * t * endX
             val cy = inv * inv * (h - 4f) + 2f * inv * t * (-6f) + t * t * (h - 4f)
-            drawCircle(orbColor.copy(alpha = 0.34f), radius = 10.dp.toPx(), center = Offset(cx, cy))
-            drawCircle(orbColor, radius = 4.5.dp.toPx(), center = Offset(cx, cy))
+            drawCircle(Color(0xFFFFD166).copy(alpha = 0.36f), radius = 10.dp.toPx(), center = Offset(cx, cy))
+            drawCircle(Color(0xFFFFD166), radius = 4.5.dp.toPx(), center = Offset(cx, cy))
+            drawCircle(liveSkyColor.copy(alpha = 0.2f), radius = 1.dp.toPx(), center = Offset(cx, cy))
         }
 
         Text(
             if (shiftMins == 0L) NowPlan.callLine(nowMin)
             else "Scrubbing ${if (shiftMins > 0) "+" else ""}${offsetHours.roundToInt()}h · tap Reset now to return",
             style = MonoStyle.copy(fontSize = 11.5.sp),
-            color = Night.ink.copy(alpha = 0.85f),
+            color = Color.White.copy(alpha = 0.88f),
         )
 
-        // Interactive 24h Time-Travel Slider
         AnimatedVisibility(visible = scrubOpen) {
             Column(Modifier.padding(top = Space.xs)) {
                 Slider(
@@ -552,15 +555,14 @@ private fun TwoSkiesHorizonCard(
                     onValueChange = { offsetHours = (it * 2f).roundToInt() / 2f },
                     valueRange = -12f..12f,
                     colors = SliderDefaults.colors(
-                        thumbColor = Night.sun,
-                        activeTrackColor = Night.sun,
-                        inactiveTrackColor = Color.White.copy(alpha = 0.25f),
+                        thumbColor = Color(0xFFFFD166),
+                        activeTrackColor = Color(0xFFFFD166),
+                        inactiveTrackColor = Color.White.copy(alpha = 0.30f),
                     ),
                 )
             }
         }
 
-        // Contextual live pills only when applicable
         val atWork = Places.atWork(state, day, nowMin)
         if (TripPrep.open(state, day) || atWork) {
             FlowRow(
@@ -573,15 +575,15 @@ private fun TwoSkiesHorizonCard(
                     ChipSlot {
                         Pill(
                             if (said >= TripPrep.GOAL) "✈ trip phrases ✓" else if (said == 0) "✈ ${TripPrep.GOAL} trip phrases" else "✈ trip $said/${TripPrep.GOAL}",
-                            Night.rose,
+                            Color(0xFFFFD166),
                             onClick = onTrip,
                         )
                     }
                 }
                 if (atWork) {
-                    ChipSlot { Pill("Work till ~${clockLabel(Places.workEnd(state.arrivals, day) ?: nowMin)}", Night.violet) }
+                    ChipSlot { Pill("Work till ~${clockLabel(Places.workEnd(state.arrivals, day) ?: nowMin)}", Color.White) }
                     if (nowMin >= (Places.workStart(state.arrivals, day) ?: nowMin) + Places.MIN_AT_WORK) {
-                        ChipSlot { Pill("I'm home", Night.sun, onClick = { vm.arrivedHomeNow() }) }
+                        ChipSlot { Pill("I'm home", Color(0xFFFFD166), onClick = { vm.arrivedHomeNow() }) }
                     }
                 }
             }
@@ -689,7 +691,7 @@ private fun SwipeableQuestDeck(
                 title = "60-Second Chinese Blitz",
                 subtitle = "Rapid-fire Xiaoxiao audio + ×4 combo multiplier",
                 cta = "Start Blitz ⚡",
-                progress = if (state.played["blitz"] == day) 1f else 0.15f,
+                progress = if (state.played["blitz"] == day) 1f else 0f,
                 done = state.played["blitz"] == day,
                 colors = listOf(Color(0xFFE85A47), Color(0xFFF5A623)),
                 onAction = { onTool("blitz") },
@@ -701,11 +703,16 @@ private fun SwipeableQuestDeck(
         plan.items.indexOfFirst { !it.done }.let { if (it < 0) 0 else it }
     }
     val pagerState = rememberPagerState(initialPage = initialIdx) { slides.size }
+    LaunchedEffect(initialIdx) {
+        if (pagerState.currentPage != initialIdx && initialIdx < slides.size) {
+            pagerState.animateScrollToPage(initialIdx)
+        }
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(
-                if (plan.finished) "All 3 done today" else "Up next · ${plan.doneCount}/${plan.items.size} done",
+                if (plan.finished) "All 3 done today" else "Up next · swipe cards",
                 style = MaterialTheme.typography.titleSmall,
                 color = Night.ink,
             )
@@ -714,11 +721,10 @@ private fun SwipeableQuestDeck(
                     val sel = pagerState.currentPage == i
                     Box(
                         Modifier
-                            .height(7.dp)
-                            .width(if (sel) 22.dp else 7.dp)
+                            .height(8.dp)
+                            .width(if (sel) 24.dp else 8.dp)
                             .clip(CircleShape)
-                            .background(if (sel) Night.coral else Night.outline)
-                            .pressClick(haptic = false) { scope.launch { pagerState.animateScrollToPage(i) } },
+                            .background(if (sel) Night.coral else Night.outline),
                     )
                 }
             }
@@ -726,14 +732,22 @@ private fun SwipeableQuestDeck(
 
         HorizontalPager(
             state = pagerState,
+            contentPadding = PaddingValues(end = 36.dp),
             pageSpacing = Space.m,
             modifier = Modifier.fillMaxWidth(),
         ) { idx ->
             val s = slides[idx]
+            val pageOffset = ((pagerState.currentPage - idx) + pagerState.currentPageOffsetFraction).absoluteValue.coerceIn(0f, 1f)
             val shape = RoundedCornerShape(28.dp)
             Column(
                 Modifier
                     .fillMaxWidth()
+                    .graphicsLayer {
+                        val sc = 1f - (pageOffset * 0.04f)
+                        scaleX = sc
+                        scaleY = sc
+                        alpha = 1f - (pageOffset * 0.25f)
+                    }
                     .clip(shape)
                     .background(Brush.linearGradient(s.colors))
                     .padding(Space.x),
@@ -748,9 +762,11 @@ private fun SwipeableQuestDeck(
                 Text(s.subtitle, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.88f), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(Space.m))
 
-                // Clean white progress track
+                // True progress track (zero fake bar on unstarted quests)
                 Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.22f))) {
-                    Box(Modifier.fillMaxWidth(s.progress.coerceIn(0.05f, 1f)).height(6.dp).clip(CircleShape).background(Color.White))
+                    if (s.progress > 0f) {
+                        Box(Modifier.fillMaxWidth(s.progress.coerceIn(0f, 1f)).height(6.dp).clip(CircleShape).background(Color.White))
+                    }
                 }
 
                 Spacer(Modifier.height(Space.l))
