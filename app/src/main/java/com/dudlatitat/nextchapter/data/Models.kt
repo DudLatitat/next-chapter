@@ -332,4 +332,6 @@ data class AppState(
     val reviewLog: List<ReviewEvent> = emptyList(),
     /** Placement tests taken (elicited imitation + free speech), oldest first. */
     val placements: List<PlacementResult> = emptyList(),
+    /** Best 60-second Blitz score. */
+    val blitzBest: Int = 0,
 )

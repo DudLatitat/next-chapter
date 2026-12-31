@@ -25,18 +25,22 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
@@ -45,6 +49,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -74,6 +79,7 @@ import com.dudlatitat.nextchapter.data.Stats
 import com.dudlatitat.nextchapter.data.today
 import com.dudlatitat.nextchapter.ui.components.AppFeedback
 import com.dudlatitat.nextchapter.ui.components.AppNav
+import com.dudlatitat.nextchapter.ui.components.ColorTile
 import com.dudlatitat.nextchapter.ui.components.DayClaim
 import com.dudlatitat.nextchapter.ui.components.HapticKind
 import com.dudlatitat.nextchapter.ui.components.LocalAppNav
@@ -104,14 +110,15 @@ import com.dudlatitat.nextchapter.ui.today.TodayScreen
 import com.dudlatitat.nextchapter.ui.today.tripModeOn
 
 enum class Tab(val label: String, val icon: ImageVector, private val accentProvider: () -> Color) {
-    TODAY("Today", Icons.Rounded.Home, { Night.coral }),
-    LEARN("Chinese", Icons.Rounded.Star, { Night.jade }),
-    LIFE("Life", Icons.Rounded.Person, { Night.violet }),
-    MOVE("Move", Icons.Rounded.Place, { Night.rose });
+    TODAY("Now", Icons.Rounded.Home, { Night.coral }),
+    LEARN("Speak", Icons.Rounded.Star, { Night.jade }),
+    MOVE("Trip", Icons.Rounded.Place, { Night.rose }),
+    LIFE("Life", Icons.Rounded.Person, { Night.violet });
 
     val accent: Color get() = accentProvider()
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NextChapterApp(
     vm: MainViewModel,
@@ -142,6 +149,7 @@ fun NextChapterApp(
     )
     var settings by rememberSaveable { mutableStateOf(false) }
     var searching by rememberSaveable { mutableStateOf(false) }
+    var quickOpen by remember { mutableStateOf(false) }
 
     LaunchedEffect(openStudy) {
         if (openStudy) { settings = false; startReview = true; tab = Tab.LEARN; onStudyOpened() }
@@ -221,7 +229,19 @@ fun NextChapterApp(
                         if (wide && !focusMode.value) {
                             NavigationRail(
                                 containerColor = Night.tabBar,
-                                header = { Spacer(Modifier.height(Space.m)) },
+                                header = {
+                                    Spacer(Modifier.height(Space.m))
+                                    Box(
+                                        Modifier
+                                            .size(46.dp)
+                                            .clip(CircleShape)
+                                            .background(Night.ctaBrush)
+                                            .pressClick { quickOpen = true },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(Icons.Rounded.Add, "Quick actions", tint = if (Night.isLight) Color.White else Night.onSun)
+                                    }
+                                },
                             ) {
                                 Spacer(Modifier.weight(1f))
                                 Tab.entries.forEach { t ->
@@ -289,7 +309,7 @@ fun NextChapterApp(
                         }
                     }
 
-                    // Detached Floating Capsule Glass Dock on phone / Fold cover
+                    // Detached Floating Capsule Glass Dock with Center (+) Quick-Action Orb
                     val showDock = !wide && !focusMode.value && hideDock.value == 0 && !settings && !searching
                     AnimatedVisibility(
                         visible = showDock,
@@ -297,7 +317,7 @@ fun NextChapterApp(
                         exit = slideOutVertically(tween(160, easing = Motion.EmphAcc)) { it } + fadeOut(tween(120)),
                         modifier = Modifier.align(Alignment.BottomCenter),
                     ) {
-                        FloatingDock(current = tab, onPick = pick)
+                        FloatingDock(current = tab, onPick = pick, onQuick = { quickOpen = true })
                     }
 
                     // App-level Snackbar host (sits cleanly above the floating dock)
@@ -360,6 +380,73 @@ fun NextChapterApp(
                     ) {
                         DayClaim(state, remember(state, day) { Stats.streak(state, day) }) { vm.celebrate(day) }
                     }
+
+                    // Global Quick-Action Sheet from the Center (+) Orb
+                    if (quickOpen) {
+                        ModalBottomSheet(
+                            onDismissRequest = { quickOpen = false },
+                            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                            containerColor = Night.sheet,
+                        ) {
+                            Column(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = Space.x)
+                                    .padding(bottom = Space.xxl),
+                                verticalArrangement = Arrangement.spacedBy(Space.s),
+                            ) {
+                                Text("Quick actions", style = MaterialTheme.typography.titleLarge, color = Night.ink)
+                                Spacer(Modifier.height(Space.xs))
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                                    ColorTile(Night.coral, Modifier.weight(1f), onClick = {
+                                        quickOpen = false; startTool = "blitz"; returnToday = true; tab = Tab.LEARN
+                                    }) {
+                                        Text("⚡ 60s Blitz", style = MaterialTheme.typography.titleSmall, color = Night.ink)
+                                        Text(
+                                            if (state.blitzBest > 0) "Best ${state.blitzBest} pts" else "Rapid-fire sprint",
+                                            style = MaterialTheme.typography.bodySmall, color = Night.muted,
+                                        )
+                                    }
+                                    ColorTile(Night.sun, Modifier.weight(1f), onClick = {
+                                        quickOpen = false; startReview = true; returnToday = true; tab = Tab.LEARN
+                                    }) {
+                                        Text("▶ Daily Review", style = MaterialTheme.typography.titleSmall, color = Night.ink)
+                                        Text("SRS flashcard theater", style = MaterialTheme.typography.bodySmall, color = Night.muted)
+                                    }
+                                }
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                                    ColorTile(Night.mint, Modifier.weight(1f), onClick = {
+                                        quickOpen = false
+                                        vm.addCalories(250)
+                                        feedback.showUndo("+250 cal logged") { vm.undoCalories() }
+                                    }) {
+                                        Text("🍽 +250 Cal", style = MaterialTheme.typography.titleSmall, color = Night.ink)
+                                        Text("Instant fuel log", style = MaterialTheme.typography.bodySmall, color = Night.muted)
+                                    }
+                                    ColorTile(Night.jade, Modifier.weight(1f), onClick = {
+                                        quickOpen = false; startTool = "add"; tab = Tab.LEARN
+                                    }) {
+                                        Text("＋ Add Phrase", style = MaterialTheme.typography.titleSmall, color = Night.ink)
+                                        Text("Auto-pinyin + voice", style = MaterialTheme.typography.bodySmall, color = Night.muted)
+                                    }
+                                }
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                                    ColorTile(Night.violet, Modifier.weight(1f), onClick = {
+                                        quickOpen = false; startTool = "drive"; returnToday = true; tab = Tab.LEARN
+                                    }) {
+                                        Text("🚗 Drive Mode", style = MaterialTheme.typography.titleSmall, color = Night.ink)
+                                        Text("Hands-free audio", style = MaterialTheme.typography.bodySmall, color = Night.muted)
+                                    }
+                                    ColorTile(Night.rose, Modifier.weight(1f), onClick = {
+                                        quickOpen = false; startTool = "sky"; returnToday = true; tab = Tab.LEARN
+                                    }) {
+                                        Text("🌌 Phrase Sky", style = MaterialTheme.typography.titleSmall, color = Night.ink)
+                                        Text("Living star map", style = MaterialTheme.typography.bodySmall, color = Night.muted)
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -367,15 +454,17 @@ fun NextChapterApp(
 }
 
 /**
- * Detached floating glass capsule dock: active tab expands into a vibrant pillar-colored pill.
+ * Detached floating glass capsule dock with Center (+) Quick-Action Orb:
+ * [Now] [Speak]  (+)  [Trip] [Life]
  */
 @Composable
-private fun FloatingDock(current: Tab, onPick: (Tab) -> Unit) {
+private fun FloatingDock(current: Tab, onPick: (Tab) -> Unit, onQuick: () -> Unit) {
     val haptic = rememberHaptic()
+    val tabs = Tab.entries // TODAY, LEARN, MOVE, LIFE
     Row(
         Modifier
             .navigationBarsPadding()
-            .padding(horizontal = Space.l, vertical = Space.m)
+            .padding(horizontal = Space.m, vertical = Space.m)
             .fillMaxWidth()
             .clip(CircleShape)
             .background(Night.tabBar)
@@ -385,38 +474,54 @@ private fun FloatingDock(current: Tab, onPick: (Tab) -> Unit) {
                 CircleShape,
             )
             .padding(horizontal = Space.s, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(Space.xs),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Tab.entries.forEach { t ->
-            val selected = t == current
-            val accent = t.accent
-            val pillBg by animateColorAsState(if (selected) accent else Color.Transparent, label = "dockBg")
-            val fg by animateColorAsState(
-                if (selected) (if (Night.isLight) Color.White else Night.onSun) else Night.muted,
-                label = "dockFg",
-            )
-            Row(
-                Modifier
-                    .weight(if (selected) 1.45f else 1f)
-                    .animateContentSize(tween(200, easing = Motion.Emph))
-                    .heightIn(min = 48.dp)
-                    .clip(CircleShape)
-                    .background(pillBg)
-                    .pressClick(haptic = false) {
-                        haptic(HapticKind.Select)
-                        onPick(t)
-                    }
-                    .padding(horizontal = Space.m),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(t.icon, contentDescription = t.label, tint = fg)
-                if (selected) {
-                    Spacer(Modifier.width(6.dp))
-                    Text(t.label, style = MaterialTheme.typography.labelLarge, color = fg, maxLines = 1)
-                }
-            }
+        tabs.take(2).forEach { t -> DockTabPill(t, t == current, Modifier.weight(if (t == current) 1.45f else 1f)) { haptic(HapticKind.Select); onPick(t) } }
+
+        // Signature Center (+) Quick-Action Orb
+        Box(
+            Modifier
+                .padding(horizontal = 4.dp)
+                .size(48.dp)
+                .clip(CircleShape)
+                .background(Night.ctaBrush)
+                .pressClick(haptic = false) {
+                    haptic(HapticKind.Confirm)
+                    onQuick()
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Rounded.Add, contentDescription = "Quick actions", tint = if (Night.isLight) Color.White else Night.onSun)
+        }
+
+        tabs.drop(2).forEach { t -> DockTabPill(t, t == current, Modifier.weight(if (t == current) 1.45f else 1f)) { haptic(HapticKind.Select); onPick(t) } }
+    }
+}
+
+@Composable
+private fun DockTabPill(tab: Tab, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val accent = tab.accent
+    val pillBg by animateColorAsState(if (selected) accent else Color.Transparent, label = "dockBg")
+    val fg by animateColorAsState(
+        if (selected) (if (Night.isLight) Color.White else Night.onSun) else Night.muted,
+        label = "dockFg",
+    )
+    Row(
+        modifier
+            .animateContentSize(tween(200, easing = Motion.Emph))
+            .heightIn(min = 48.dp)
+            .clip(CircleShape)
+            .background(pillBg)
+            .pressClick(haptic = false, onClick = onClick)
+            .padding(horizontal = Space.s),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(tab.icon, contentDescription = tab.label, tint = fg)
+        if (selected) {
+            Spacer(Modifier.width(5.dp))
+            Text(tab.label, style = MaterialTheme.typography.labelLarge, color = fg, maxLines = 1)
         }
     }
 }

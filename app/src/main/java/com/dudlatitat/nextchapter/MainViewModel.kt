@@ -72,6 +72,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun saveSprint(cpm: Int) = store.edit { s -> com.dudlatitat.nextchapter.data.DayPlan.played(com.dudlatitat.nextchapter.data.Stats.practiced(if (cpm <= s.sprintBest) s else s.copy(sprintBest = cpm)), "sprint") }
     fun saveTextThread(id: String, score: Int) = store.edit { s -> com.dudlatitat.nextchapter.data.DayPlan.played(com.dudlatitat.nextchapter.data.Stats.practiced(if (score <= (s.textBest[id] ?: 0)) s else s.copy(textBest = s.textBest + (id to score))), "texts") }
     fun saveNumbersScore(score: Int) = store.edit { s -> com.dudlatitat.nextchapter.data.DayPlan.played(com.dudlatitat.nextchapter.data.Stats.practiced(if (score <= s.numbersBest) s else s.copy(numbersBest = score)), "numbers") }
+    fun saveBlitzScore(score: Int) = store.edit { s -> com.dudlatitat.nextchapter.data.DayPlan.played(com.dudlatitat.nextchapter.data.Stats.practiced(if (score <= s.blitzBest) s else s.copy(blitzBest = score)), "blitz") }
     fun setFamilyName(id: String, name: String) = store.edit { s ->
         val n = name.trim().take(30)
         s.copy(familyNames = if (n.isEmpty()) s.familyNames - id else s.familyNames + (id to n))

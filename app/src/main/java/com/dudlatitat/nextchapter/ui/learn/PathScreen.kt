@@ -69,8 +69,8 @@ import kotlinx.coroutines.launch
  * that uses only what you've learned. Then they join your reviews as English → say it.
  */
 @Composable
-fun PathScreen(state: AppState, vm: MainViewModel, onBack: () -> Unit) {
-    var open by remember { mutableStateOf<String?>(null) }
+fun PathScreen(state: AppState, vm: MainViewModel, onBack: () -> Unit, initialPackId: String? = null) {
+    var open by remember(initialPackId) { mutableStateOf(initialPackId) }
     var convoOnly by remember { mutableStateOf(false) }
     val pack = open?.let { id -> Path.packs.firstOrNull { it.id == id } }
     if (pack != null) {

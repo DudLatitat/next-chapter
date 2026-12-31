@@ -1,9 +1,15 @@
 package com.dudlatitat.nextchapter.ui.move
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,12 +26,28 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
+import com.dudlatitat.nextchapter.data.APlus
+import com.dudlatitat.nextchapter.ui.components.HeaderCircleButton
+import com.dudlatitat.nextchapter.ui.components.LocalAppNav
+import com.dudlatitat.nextchapter.ui.theme.Radius
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
@@ -125,7 +147,10 @@ private fun MoveHome(state: AppState, vm: MainViewModel, pageState: MutableState
     var editingMoney by remember { mutableStateOf(false) }
     var addingTask by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<MoveTask?>(null) }
+    var subTab by rememberSaveable { mutableIntStateOf(0) } // 0 = Plan, 1 = Flights, 2 = Money, 3 = Pack
+    var passFlipped by remember { mutableStateOf(false) }
     val wide = isWide()
+    val nav = LocalAppNav.current
 
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -137,70 +162,62 @@ private fun MoveHome(state: AppState, vm: MainViewModel, pageState: MutableState
         ),
         verticalArrangement = Arrangement.spacedBy(Space.card),
     ) {
+        // Clean Header
         item {
-            val facts = remember(state) { Status.move(state) }
-            TabHeader(
-                "Move", "搬家",
-                facts.map { f -> Fact(f, onClick = if (f.endsWith("runway")) ({ page = "money" }) else null) },
-                accent = Night.rose,
-            )
-        }
-
-        item {
-            Centered {
-                Countdown(state, onTrip = { picking = DateField.TRIP }, onMove = { picking = DateField.MOVE })
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Chengdu Move", style = MaterialTheme.typography.headlineLarge, color = Night.ink)
+                    val target = state.herCity.trim().ifEmpty { "Chengdu · 成都" }
+                    Text(target, style = MonoStyle.copy(fontSize = 12.sp), color = Night.rose)
+                }
+                HeaderCircleButton(nav.openSearch) { Icon(Icons.Rounded.Search, "Search", tint = Night.ink) }
+                Spacer(Modifier.width(Space.s))
+                HeaderCircleButton(nav.openSettings) { Icon(Icons.Rounded.Settings, "Settings", tint = Night.ink) }
             }
         }
 
-        // 2x2 Color-Washed Bento Hub Grid: Flights, Money, Packing, Paperwork
+        // Interactive Flipping Flighty-Style Boarding Pass Hero
         item {
             Centered {
-                val packedDone = state.packing.count { it.done }
-                val packSub = if (packedDone == 0) "${state.packing.size} to pack" else "$packedDone/${state.packing.size} packed"
-                val nextPaper = Paperwork.next(state)
-                val monthly = state.budget.sumOf { it.rmb }
-                val moneySub = if (monthly > 0 && state.saved > 0) {
-                    val m = Money.monthsCovered(state.saved, state.rate, monthly)
-                    "%.1f mo runway".format(Locale.US, m)
-                } else if (state.saved > 0) money(state.saved) else "Budget & yuan"
-                val bestFare = state.fares.filter { it.fits }.minByOrNull { it.price }
-                val flightSub = bestFare?.let { "Best ${money(it.price)}" }
-                    ?: if (state.alerts.isNotEmpty()) "${state.alerts.size} alert${if (state.alerts.size == 1) "" else "s"}" else "Trips & alerts"
+                FlippingBoardingPass(
+                    state = state,
+                    flipped = passFlipped,
+                    onFlip = { passFlipped = !passFlipped },
+                    onPickTrip = { picking = DateField.TRIP },
+                    onPickMove = { picking = DateField.MOVE },
+                )
+            }
+        }
 
-                Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-                        ColorTile(Night.rose, Modifier.weight(1f), onClick = { page = "flights" }) {
-                            IconBadge(Glyph.FLIGHTS, 36.dp)
-                            Spacer(Modifier.height(Space.s))
-                            Text("Flights", style = MaterialTheme.typography.titleSmall, color = Night.ink, maxLines = 1)
-                            Text(flightSub, style = MaterialTheme.typography.bodySmall, color = Night.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        ColorTile(Night.jade, Modifier.weight(1f), onClick = { page = "money" }) {
-                            IconBadge(Glyph.MONEY, 36.dp)
-                            Spacer(Modifier.height(Space.s))
-                            Text("Money", style = MaterialTheme.typography.titleSmall, color = Night.ink, maxLines = 1)
-                            Text(moneySub, style = MaterialTheme.typography.bodySmall, color = Night.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-                        ColorTile(Night.sun, Modifier.weight(1f), onClick = { page = "packing" }) {
-                            IconBadge(Glyph.PACKING, 36.dp)
-                            Spacer(Modifier.height(Space.s))
-                            Text("Packing", style = MaterialTheme.typography.titleSmall, color = Night.ink, maxLines = 1)
-                            Text(packSub, style = MaterialTheme.typography.bodySmall, color = Night.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        ColorTile(
-                            Night.violet,
-                            Modifier.weight(1f),
-                            onClick = nextPaper?.let { t -> { vm.toggleTask(t) } },
+        // Inline 4-Tab Segmented Bar: Plan | Flights | Money | Pack
+        item {
+            Centered {
+                val tabs = listOf("Plan", "Flights", "Money", "Pack")
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(CircleShape)
+                        .background(Night.card)
+                        .border(1.dp, Night.outline.copy(alpha = 0.65f), CircleShape)
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    tabs.forEachIndexed { idx, label ->
+                        val active = subTab == idx
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .clip(CircleShape)
+                                .background(if (active) Night.rose else Color.Transparent)
+                                .pressClick { subTab = idx }
+                                .padding(vertical = 10.dp),
+                            contentAlignment = Alignment.Center,
                         ) {
-                            IconBadge(Glyph.PAPERWORK, 36.dp)
-                            Spacer(Modifier.height(Space.s))
-                            Text("Paperwork", style = MaterialTheme.typography.titleSmall, color = Night.ink, maxLines = 1)
                             Text(
-                                nextPaper?.title ?: "All clear ✓",
-                                style = MaterialTheme.typography.bodySmall, color = if (nextPaper == null) Night.jade else Night.muted,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                label,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (active) Color.White else Night.muted,
+                                maxLines = 1,
                             )
                         }
                     }
@@ -208,64 +225,180 @@ private fun MoveHome(state: AppState, vm: MainViewModel, pageState: MutableState
             }
         }
 
-        // Savings & 12 Glowing Lanterns Runway
-        item {
-            Centered {
-                GlassCard {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        ProgressRing(state.savingsProgress(), 56.dp, Night.jade, stroke = 6.dp) {
-                            Text("${(state.savingsProgress() * 100).toInt()}%", style = MonoStyle, color = Night.ink)
-                        }
-                        Spacer(Modifier.width(Space.m))
-                        Column(Modifier.weight(1f)) {
-                            Text("SAVINGS · 存钱", style = MonoStyle.copy(fontSize = 10.5.sp, letterSpacing = 1.sp), color = Night.jade)
-                            Text(
-                                money(state.saved) + if (state.savingsGoal > 0) " of ${money(state.savingsGoal)}" else "",
-                                style = MaterialTheme.typography.titleMedium, color = Night.ink, maxLines = 1,
-                            )
-                            if (state.savingsGoal > 0) perMonth(state)?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = Night.jade) }
-                            else Text("Set a savings goal", style = MaterialTheme.typography.labelSmall, color = Night.muted)
-                        }
-                        IconButton(onClick = { editingMoney = true }) { Icon(Icons.Rounded.Edit, "Edit savings goal", tint = Night.muted) }
-                    }
-                    Spacer(Modifier.height(Space.m))
-                    Row(horizontalArrangement = Arrangement.spacedBy(Space.s), verticalAlignment = Alignment.CenterVertically) {
-                        listOf(50, 100, 500).forEach { n ->
-                            Pill("+$$n", Night.jade, onClick = { vm.updatePlan { it.copy(saved = it.saved + n) } })
+        when (subTab) {
+            // PLAN: Roadmap Checklist
+            0 -> {
+                val done = state.tasks.count { it.done }
+                item {
+                    Centered {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            SectionLabel(if (done == 0) "Move roadmap · ${state.tasks.size} steps" else "Move roadmap · $done/${state.tasks.size}", Modifier.weight(1f))
+                            TextButton(onClick = { addingTask = true }) {
+                                Icon(Icons.Rounded.Add, null, tint = Night.sun)
+                                Spacer(Modifier.width(Space.xs))
+                                Text("Add step", color = Night.sun)
+                            }
                         }
                     }
-                    if (state.flightTarget > 0) Text(
-                        "✈ Book LAX ⇄ CTU at ${money(state.flightTarget)} or less",
-                        style = MaterialTheme.typography.labelMedium, color = Night.rose, modifier = Modifier.padding(top = Space.s),
-                    )
-                    HorizontalDivider(Modifier.padding(vertical = Space.m), color = Night.outline.copy(alpha = 0.4f))
-                    Runway(
-                        state,
-                        onOpen = { page = "money" },
-                        onStarter = { vm.updatePlan { it.copy(budget = Seed.withStarterBudget(it.budget)) } },
-                    )
+                }
+                val groups = (TaskGroups + state.tasks.map { it.group }).distinct().filter { g -> state.tasks.any { it.group == g } }
+                groups.chunked(if (wide) 2 else 1).forEach { row ->
+                    item(key = "g:${row.first()}") {
+                        Centered {
+                            Row(horizontalArrangement = Arrangement.spacedBy(Space.m)) {
+                                row.forEach { group -> TaskGroupCard(group, state.tasks.filter { it.group == group }, vm, Modifier.weight(1f)) { deleting = it } }
+                                if (row.size == 1 && wide) Spacer(Modifier.weight(1f))
+                            }
+                        }
+                    }
                 }
             }
-        }
 
-        // Checklist
-        val done = state.tasks.count { it.done }
-        item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                SectionLabel(if (done == 0) "Checklist · ${state.tasks.size} steps" else "Checklist · $done/${state.tasks.size}", Modifier.weight(1f))
-                TextButton(onClick = { addingTask = true }) {
-                    Icon(Icons.Rounded.Add, null, tint = Night.sun)
-                    Spacer(Modifier.width(Space.xs))
-                    Text("Add step", color = Night.sun)
+            // FLIGHTS: Trips + Live Fare Alerts Inline
+            1 -> {
+                item {
+                    Centered {
+                        Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
+                            val bestFare = state.fares.filter { it.fits }.minByOrNull { it.price }
+                            ColorTile(Night.rose, onClick = { page = "flights" }) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text("Trips & Fare Watch", style = MaterialTheme.typography.titleLarge, color = Night.ink)
+                                        Text(
+                                            when {
+                                                bestFare != null -> "Best fit seen: ${money(bestFare.price)} (${bestFare.airline})"
+                                                state.alerts.isNotEmpty() -> "${state.alerts.size} active fare alert${if (state.alerts.size == 1) "" else "s"}"
+                                                else -> "Track trips, prices & Google Flights alerts"
+                                            },
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = Night.muted,
+                                        )
+                                    }
+                                    GoChip("Open", Night.rose) { page = "flights" }
+                                }
+                            }
+                            if (state.trips.isNotEmpty()) {
+                                GlassCard {
+                                    Text("Planned trips", style = MaterialTheme.typography.titleSmall, color = Night.ink)
+                                    Spacer(Modifier.height(Space.s))
+                                    state.trips.take(3).forEachIndexed { idx, tr ->
+                                        if (idx > 0) HorizontalDivider(Modifier.padding(vertical = Space.s), color = Night.outline.copy(alpha = 0.35f))
+                                        Row(Modifier.fillMaxWidth().pressClick { page = "flights" }, verticalAlignment = Alignment.CenterVertically) {
+                                            Column(Modifier.weight(1f)) {
+                                                Text(tr.name.ifBlank { "Chengdu trip" }, style = MaterialTheme.typography.titleSmall, color = Night.ink)
+                                                Text("${prettyDate(tr.depart) ?: tr.depart} → ${prettyDate(tr.returnDate) ?: tr.returnDate}", style = MaterialTheme.typography.bodySmall, color = Night.muted)
+                                            }
+                                            val d = daysUntil(tr.depart)
+                                            if (d != null && d >= 0) Text("${d}d", style = MonoStyle.copy(fontWeight = FontWeight.Bold), color = Night.rose)
+                                        }
+                                    }
+                                }
+                            }
+                            if (state.flightTarget > 0) {
+                                GlassCard {
+                                    Text("Target fare: ${money(state.flightTarget)} or less round-trip", style = MaterialTheme.typography.bodyMedium, color = Night.sun)
+                                }
+                            }
+                        }
+                    }
                 }
             }
-        }
-        val groups = (TaskGroups + state.tasks.map { it.group }).distinct().filter { g -> state.tasks.any { it.group == g } }
-        groups.chunked(if (wide) 2 else 1).forEach { row ->
-            item(key = "g:${row.first()}") {
-                Row(horizontalArrangement = Arrangement.spacedBy(Space.m)) {
-                    row.forEach { group -> TaskGroupCard(group, state.tasks.filter { it.group == group }, vm, Modifier.weight(1f)) { deleting = it } }
-                    if (row.size == 1 && wide) Spacer(Modifier.weight(1f))
+
+            // MONEY: Savings Vault + 12-Month Glowing Runway + Yuan Converter
+            2 -> {
+                item {
+                    Centered {
+                        GlassCard {
+                            val yuan = Money.toYuan(state.saved.toDouble(), state.rate)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                ProgressRing(state.savingsProgress(), 60.dp, Night.jade, stroke = 6.dp) {
+                                    Text("${(state.savingsProgress() * 100).toInt()}%", style = MonoStyle, color = Night.ink)
+                                }
+                                Spacer(Modifier.width(Space.m))
+                                Column(Modifier.weight(1f)) {
+                                    Text("Move savings", style = MaterialTheme.typography.labelMedium, color = Night.jade)
+                                    Text(
+                                        money(state.saved) + if (state.savingsGoal > 0) " / ${money(state.savingsGoal)}" else "",
+                                        style = MaterialTheme.typography.titleLarge, color = Night.ink, maxLines = 1,
+                                    )
+                                    Text("≈ ¥${"%,d".format(Locale.US, yuan)} CNY", style = MonoStyle.copy(fontSize = 12.sp), color = Night.sun)
+                                    perMonth(state)?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = Night.jade) }
+                                }
+                                IconButton(onClick = { editingMoney = true }) { Icon(Icons.Rounded.Edit, "Edit savings goal", tint = Night.muted) }
+                            }
+                            Spacer(Modifier.height(Space.m))
+                            Row(horizontalArrangement = Arrangement.spacedBy(Space.s), verticalAlignment = Alignment.CenterVertically) {
+                                listOf(50, 100, 500).forEach { n ->
+                                    Pill("+$$n", Night.jade, onClick = { vm.updatePlan { it.copy(saved = it.saved + n) } })
+                                }
+                            }
+                            HorizontalDivider(Modifier.padding(vertical = Space.m), color = Night.outline.copy(alpha = 0.4f))
+                            Runway(
+                                state,
+                                onOpen = { page = "money" },
+                                onStarter = { vm.updatePlan { it.copy(budget = Seed.withStarterBudget(it.budget)) } },
+                            )
+                            Spacer(Modifier.height(Space.m))
+                            SecondaryButton("Full budget & yuan converter →", onClick = { page = "money" }, modifier = Modifier.fillMaxWidth(), color = Night.jade)
+                        }
+                    }
+                }
+            }
+
+            // PACK: Inline Checkable Packing List
+            else -> {
+                item {
+                    Centered {
+                        val packed = state.packing.count { it.done }
+                        GlassCard {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("Packing list", style = MaterialTheme.typography.titleLarge, color = Night.ink)
+                                    Text(
+                                        if (state.packing.isEmpty()) "Add items for Chengdu" else "$packed of ${state.packing.size} packed",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = Night.muted,
+                                    )
+                                }
+                                GoChip("Edit list", Night.sun) { page = "packing" }
+                            }
+                            if (state.packing.isNotEmpty()) {
+                                Spacer(Modifier.height(Space.m))
+                                state.packing.take(10).forEach { item ->
+                                    Row(
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .pressClick { vm.togglePack(item) }
+                                            .padding(vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Box(
+                                            Modifier
+                                                .size(24.dp)
+                                                .clip(CircleShape)
+                                                .background(if (item.done) Night.sun else Color.Transparent)
+                                                .border(2.dp, if (item.done) Night.sun else Night.outline, CircleShape),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            if (item.done) Icon(Icons.Rounded.Check, null, tint = Night.onSun, modifier = Modifier.size(14.dp))
+                                        }
+                                        Spacer(Modifier.width(Space.m))
+                                        Text(
+                                            item.title,
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            color = if (item.done) Night.muted else Night.ink,
+                                            textDecoration = if (item.done) TextDecoration.LineThrough else null,
+                                        )
+                                    }
+                                }
+                                if (state.packing.size > 10) {
+                                    TextButton(onClick = { page = "packing" }) {
+                                        Text("See all ${state.packing.size} items →", color = Night.sun)
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -295,6 +428,171 @@ private fun MoveHome(state: AppState, vm: MainViewModel, pageState: MutableState
             confirmButton = { TextButton(onClick = { vm.deleteTask(task); deleting = null }) { Text("Remove", color = Night.coral) } },
             dismissButton = { TextButton(onClick = { deleting = null }) { Text("Keep") } },
         )
+    }
+}
+
+/**
+ * Flighty-Style Perforated Boarding Pass Hero that FLIPS on tap:
+ * Front = Next Visit Boarding Pass (HOME -> TFU flight arc, perforated notches, days left + runway)
+ * Back = Permanent Move Passport (Readiness stamps + Chengdu purchasing power in yuan/months)
+ */
+@Composable
+private fun FlippingBoardingPass(
+    state: AppState,
+    flipped: Boolean,
+    onFlip: () -> Unit,
+    onPickTrip: () -> Unit,
+    onPickMove: () -> Unit,
+) {
+    val tripDays = daysUntil(state.nextTripDate())
+    val moveDays = daysUntil(state.moveDate)
+    val monthly = state.budget.sumOf { it.rmb }
+    val runwayMonths = if (monthly > 0 && state.saved > 0) Money.monthsCovered(state.saved, state.rate, monthly) else 0.0
+    val notchBg = Night.ground1
+    val shape = RoundedCornerShape(30.dp)
+
+    AnimatedContent(
+        targetState = flipped,
+        transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(150)) },
+        label = "boardingPass",
+    ) { isBack ->
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .background(
+                    if (isBack) Brush.linearGradient(listOf(Color(0xFF283593), Color(0xFF5E35B1), Color(0xFF1A237E)))
+                    else Brush.linearGradient(listOf(Color(0xFFE84D7B), Color(0xFF9E4DE8), Color(0xFF3B52D9))),
+                )
+                .pressClick(onClick = onFlip),
+        ) {
+            // Perforated side ticket notches
+            Canvas(Modifier.matchParentSize()) {
+                val cy = size.height * 0.58f
+                val r = 12.dp.toPx()
+                drawCircle(notchBg, radius = r, center = Offset(0f, cy))
+                drawCircle(notchBg, radius = r, center = Offset(size.width, cy))
+                drawLine(
+                    color = Color.White.copy(alpha = 0.35f),
+                    start = Offset(r + 10.dp.toPx(), cy),
+                    end = Offset(size.width - r - 10.dp.toPx(), cy),
+                    strokeWidth = 1.5.dp.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 10f), 0f),
+                )
+            }
+
+            if (!isBack) {
+                // FRONT: Airline Boarding Pass
+                Column(Modifier.fillMaxWidth().padding(Space.x)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("NEXT VISIT · TAP TO FLIP", style = MonoStyle.copy(fontSize = 10.5.sp, letterSpacing = 1.sp), color = Color.White.copy(alpha = 0.82f))
+                        Text(
+                            moveDays?.takeIf { it >= 0 }?.let { "MOVE ${it}D" } ?: "SET MOVE DATE",
+                            style = MonoStyle.copy(fontSize = 10.5.sp, fontWeight = FontWeight.Bold),
+                            color = Color(0xFFFFD166),
+                            modifier = Modifier.pressClick(onClick = onPickMove),
+                        )
+                    }
+                    Spacer(Modifier.height(Space.m))
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column {
+                            Text("HOME", style = MonoStyle.copy(fontSize = 28.sp, fontWeight = FontWeight.Black), color = Color.White)
+                            Text("Departure", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.78f))
+                        }
+                        Column(Modifier.weight(1f).padding(horizontal = Space.m), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Canvas(Modifier.fillMaxWidth().height(26.dp)) {
+                                val p = Path().apply {
+                                    moveTo(6f, size.height - 4f)
+                                    quadraticTo(size.width * 0.5f, -6f, size.width - 6f, size.height - 4f)
+                                }
+                                drawPath(
+                                    p, Color.White.copy(alpha = 0.65f),
+                                    style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))),
+                                )
+                                drawCircle(Color(0xFFFFD166), radius = 4.5.dp.toPx(), center = Offset(size.width * 0.5f, 8f))
+                            }
+                            Text("✈ CHENGDU", style = MonoStyle.copy(fontSize = 10.5.sp, fontWeight = FontWeight.Bold), color = Color.White.copy(alpha = 0.9f))
+                        }
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text("TFU", style = MonoStyle.copy(fontSize = 28.sp, fontWeight = FontWeight.Black), color = Color.White)
+                            Text(state.herCity.trim().ifEmpty { "Sichuan" }, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.78f))
+                        }
+                    }
+
+                    Spacer(Modifier.height(Space.xl))
+
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
+                        Column(Modifier.pressClick(onClick = onPickTrip)) {
+                            Text("Countdown · tap date", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.75f))
+                            Text(
+                                tripDays?.takeIf { it >= 0 }?.let { "$it days" } ?: "Set trip date",
+                                style = MonoStyle.copy(fontSize = 24.sp, fontWeight = FontWeight.Black),
+                                color = Color.White,
+                            )
+                        }
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text("Runway funded", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.75f))
+                            Text(
+                                if (runwayMonths > 0) "%.1f / 12 mo".format(Locale.US, runwayMonths) else money(state.saved),
+                                style = MonoStyle.copy(fontSize = 22.sp, fontWeight = FontWeight.Black),
+                                color = Color(0xFFFFD166),
+                            )
+                        }
+                    }
+                }
+            } else {
+                // BACK: Permanent Move Passport & Chengdu Purchasing Power
+                val yuan = Money.toYuan(state.saved.toDouble(), state.rate)
+                val aplusReady = APlus.readyPct(state)
+                val tasksDone = state.tasks.count { it.done }
+                val knownZh = state.cards.count { it.isKnown }
+                Column(Modifier.fillMaxWidth().padding(Space.x)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("MOVE PASSPORT · TAP TO FLIP", style = MonoStyle.copy(fontSize = 10.5.sp, letterSpacing = 1.sp), color = Color(0xFFFFD166))
+                        Text(
+                            prettyDate(state.moveDate) ?: "Set move date",
+                            style = MonoStyle.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold),
+                            color = Color.White,
+                            modifier = Modifier.pressClick(onClick = onPickMove),
+                        )
+                    }
+                    Spacer(Modifier.height(Space.m))
+                    Text(
+                        moveDays?.takeIf { it >= 0 }?.let { "${friendlySpan(it)} to Chengdu" } ?: "Set your target move date",
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = Color.White,
+                    )
+                    Text(
+                        "${money(state.saved)} = ¥${"%,d".format(Locale.US, yuan)}" +
+                            if (runwayMonths > 0) " · %.1f months of life in Chengdu".format(Locale.US, runwayMonths) else "",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White.copy(alpha = 0.85f),
+                    )
+                    Spacer(Modifier.height(Space.xl))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        PassportStamp("A+", "$aplusReady%")
+                        PassportStamp("CHINESE", "$knownZh")
+                        PassportStamp("STEPS", "$tasksDone/${state.tasks.size}")
+                        PassportStamp("RUNWAY", if (runwayMonths > 0) "%.0fmo".format(Locale.US, runwayMonths) else "—")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PassportStamp(label: String, value: String) {
+    Column(
+        Modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(Color.White.copy(alpha = 0.14f))
+            .border(1.dp, Color.White.copy(alpha = 0.30f), RoundedCornerShape(14.dp))
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(value, style = MonoStyle.copy(fontSize = 14.sp, fontWeight = FontWeight.Black), color = Color.White)
+        Text(label, style = MonoStyle.copy(fontSize = 9.5.sp), color = Color(0xFFFFD166))
     }
 }
 
