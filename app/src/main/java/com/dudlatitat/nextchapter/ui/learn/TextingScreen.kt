@@ -74,7 +74,7 @@ import com.dudlatitat.nextchapter.ui.theme.Night
 import kotlinx.coroutines.delay
 
 /** WeChat's own green for your bubbles, so it feels like the real thing. */
-private val WeGreen = Color(0xFF95EC69)
+private val WeGreen get() = com.dudlatitat.nextchapter.ui.theme.WeChat.bubble
 
 /** One line in the chat: theirs (maybe a voice bubble) or yours. */
 private data class Line(val mine: Boolean, val text: String, val pinyin: String = "", val english: String = "", val voice: Boolean = false, val hinted: Boolean = false)
@@ -228,7 +228,7 @@ private fun Chat(th: Texting.Thread, state: AppState, vm: MainViewModel, onBack:
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { send() }),
                 )
                 Spacer(Modifier.width(6.dp))
-                Button(onClick = ::send, colors = ButtonDefaults.buttonColors(containerColor = WeGreen, contentColor = Color(0xFF111111))) { Text("发送") }
+                Button(onClick = ::send, colors = ButtonDefaults.buttonColors(containerColor = WeGreen, contentColor = com.dudlatitat.nextchapter.ui.theme.WeChat.onBubble)) { Text("发送") }
             }
         }
     }
@@ -249,12 +249,12 @@ private fun Bubble(l: Line, avatar: String, help: Boolean, onPlay: () -> Unit) {
             ) {
                 if (l.voice && !revealed) Text("🔊 )))   0:0${(l.text.length / 3).coerceIn(1, 9)}″", color = Night.ink)
                 else {
-                    Text(l.text, fontSize = 18.sp, color = if (l.mine) Color(0xFF111111) else Night.ink)
+                    Text(l.text, fontSize = 18.sp, color = if (l.mine) com.dudlatitat.nextchapter.ui.theme.WeChat.onBubble else Night.ink)
                     if (!l.mine && (help != showMeaning || l.voice)) { // tapping a bubble flips it either way
                         PinyinText(l.pinyin, style = MaterialTheme.typography.bodySmall)
                         Text(l.english, style = MaterialTheme.typography.bodySmall, color = Night.muted)
                     }
-                    if (l.mine && l.hinted) Text("with a hint", fontSize = 11.sp, color = Color(0xFF335522))
+                    if (l.mine && l.hinted) Text("with a hint", fontSize = 11.sp, color = com.dudlatitat.nextchapter.ui.theme.WeChat.onBubbleMuted)
                 }
             }
         }

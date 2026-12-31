@@ -23,6 +23,9 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -114,11 +117,8 @@ fun SpotPicker(title: String, initial: Spot?, onSave: (Spot) -> Unit, onClose: (
 
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         BackHandler(onBack = onClose)
-        Column(Modifier.fillMaxSize().background(Night.ground2).padding(horizontal = 14.dp, vertical = 10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = Night.ink) }
-                Text(title, style = MaterialTheme.typography.titleLarge, color = Night.ink)
-            }
+        Column(Modifier.fillMaxSize().background(Night.ground2).padding(horizontal = com.dudlatitat.nextchapter.ui.components.screenGutter(), vertical = com.dudlatitat.nextchapter.ui.theme.Space.m)) {
+            com.dudlatitat.nextchapter.ui.components.SubHeader(title, onBack = onClose, handleBack = false)
             OutlinedTextField(
                 query, { query = it.take(120) }, modifier = Modifier.fillMaxWidth(), singleLine = true,
                 label = { Text("Address, place or coordinates") },
@@ -136,14 +136,17 @@ fun SpotPicker(title: String, initial: Spot?, onSave: (Spot) -> Unit, onClose: (
                 }
             }
             Spacer(Modifier.height(8.dp))
-            Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(18.dp))) {
+            Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(com.dudlatitat.nextchapter.ui.theme.Radius.lg))) {
                 TileMap(lat, lon, zoom, radius, onMove = { a, b -> lat = a; lon = b }, onZoom = { zoom = it.coerceIn(MapMath.MIN_ZOOM, MapMath.MAX_ZOOM) })
-                // The pin stays in the middle; the map moves under it.
-                Text("📍", fontSize = 34.sp, modifier = Modifier.align(Alignment.Center).padding(bottom = 34.dp))
-                Column(Modifier.align(Alignment.TopEnd).padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    MapButton("+") { zoom = (zoom + 1).coerceAtMost(MapMath.MAX_ZOOM) }
-                    MapButton("−") { zoom = (zoom - 1).coerceAtLeast(MapMath.MIN_ZOOM) }
-                    MapButton(if (locating) "…" else "◎") {
+                // Drawn location pin centered over the map.
+                Icon(Icons.Rounded.LocationOn, "Selected spot", tint = Night.coral, modifier = Modifier.align(Alignment.Center).padding(bottom = 32.dp).size(40.dp))
+                Column(Modifier.align(Alignment.TopEnd).padding(com.dudlatitat.nextchapter.ui.theme.Space.s), verticalArrangement = Arrangement.spacedBy(com.dudlatitat.nextchapter.ui.theme.Space.s)) {
+                    MapIconButton(Icons.Rounded.Add, "Zoom in") { zoom = (zoom + 1).coerceAtMost(MapMath.MAX_ZOOM) }
+                    IconButton(
+                        onClick = { zoom = (zoom - 1).coerceAtLeast(MapMath.MIN_ZOOM) },
+                        modifier = Modifier.size(48.dp).clip(CircleShape).background(Night.ground1.copy(alpha = 0.92f)),
+                    ) { Text("−", color = Night.ink, fontSize = 22.sp) }
+                    MapIconButton(Icons.Rounded.Place, if (locating) "Locating" else "My location") {
                         locating = true
                         PlaceWatch.currentSpot(context) { s ->
                             locating = false
@@ -152,8 +155,8 @@ fun SpotPicker(title: String, initial: Spot?, onSave: (Spot) -> Unit, onClose: (
                     }
                 }
                 Text(
-                    "© OpenStreetMap contributors", fontSize = 10.sp, color = Color(0xFF333333),
-                    modifier = Modifier.align(Alignment.BottomEnd).background(Color(0xCCFFFFFF)).padding(horizontal = 4.dp, vertical = 1.dp),
+                    "© OpenStreetMap contributors", fontSize = 11.sp, color = Color(0xFF222222),
+                    modifier = Modifier.align(Alignment.BottomEnd).background(Color(0xDDFFFFFF)).padding(horizontal = 4.dp, vertical = 2.dp),
                 )
             }
             Text(
@@ -173,22 +176,18 @@ fun SpotPicker(title: String, initial: Spot?, onSave: (Spot) -> Unit, onClose: (
                 )
                 Text(MapMath.radiusLabel(radius), style = MaterialTheme.typography.labelMedium, color = Night.sun)
             }
-            Spacer(Modifier.height(8.dp))
-            Button(
-                onClick = { onSave(Spot(lat, MapMath.wrapLon(lon), label, radius)); onClose() },
-                modifier = Modifier.fillMaxWidth().height(50.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Night.sun, contentColor = Night.ground2),
-            ) { Text("Save this spot") }
+            Spacer(Modifier.height(com.dudlatitat.nextchapter.ui.theme.Space.s))
+            com.dudlatitat.nextchapter.ui.components.PrimaryButton("Save spot", onClick = { onSave(Spot(lat, MapMath.wrapLon(lon), label, radius)); onClose() })
         }
     }
 }
 
 @Composable
-private fun MapButton(text: String, onClick: () -> Unit) {
-    Box(
-        Modifier.size(40.dp).clip(CircleShape).background(Night.ground1.copy(alpha = 0.9f)).clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) { Text(text, color = Night.ink, fontSize = 20.sp) }
+private fun MapIconButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier.size(48.dp).clip(CircleShape).background(Night.ground1.copy(alpha = 0.92f)),
+    ) { Icon(icon, label, tint = Night.ink) }
 }
 
 /** OpenStreetMap tiles around (lat, lon) at [zoom]; drag to pan, pinch to change zoom. */
@@ -252,19 +251,37 @@ private fun TileMap(lat: Double, lon: Double, zoom: Int, radius: Int, onMove: (D
 private object TileLoader {
     private val gate = Semaphore(2)
     private const val WEEK_MS = 7L * 24 * 3600 * 1000
+    private const val MAX_TILE_BYTES = 1024 * 1024
+    private const val MAX_CACHED_TILES = 300
 
     suspend fun load(context: Context, key: String): ImageBitmap? = withContext(Dispatchers.IO) {
-        val file = File(context.cacheDir, "tiles/" + key.replace('/', '_') + ".png")
+        val dir = File(context.cacheDir, "tiles")
+        val file = File(dir, key.replace('/', '_') + ".png")
         try {
             if (file.exists() && System.currentTimeMillis() - file.lastModified() < WEEK_MS) {
                 return@withContext BitmapFactory.decodeFile(file.path)?.asImageBitmap()
             }
             gate.withPermit {
                 val c = URL("https://tile.openstreetmap.org/$key.png").openConnection() as HttpURLConnection
-                c.setRequestProperty("User-Agent", Nominatim.USER_AGENT)
-                c.connectTimeout = 8000; c.readTimeout = 8000
-                val bytes = c.inputStream.use { it.readBytes() }
-                file.parentFile?.mkdirs(); file.writeBytes(bytes)
+                val bytes = try {
+                    c.setRequestProperty("User-Agent", Nominatim.USER_AGENT)
+                    c.connectTimeout = 8000; c.readTimeout = 8000
+                    c.inputStream.use { stream ->
+                        val out = java.io.ByteArrayOutputStream()
+                        val buf = ByteArray(8192)
+                        var total = 0
+                        while (true) {
+                            val n = stream.read(buf); if (n < 0) break
+                            total += n; if (total > MAX_TILE_BYTES) return@withPermit null
+                            out.write(buf, 0, n)
+                        }
+                        out.toByteArray()
+                    }
+                } finally {
+                    c.disconnect()
+                }
+                dir.mkdirs(); file.writeBytes(bytes)
+                dir.listFiles()?.takeIf { it.size > MAX_CACHED_TILES }?.sortedBy { it.lastModified() }?.take(50)?.forEach { it.delete() }
                 BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
             }
         } catch (_: Exception) { null }
@@ -279,9 +296,13 @@ internal object Nominatim {
     fun search(q: String): List<MapMath.Place>? = try {
         val url = "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&q=" + URLEncoder.encode(q, "UTF-8")
         val c = URL(url).openConnection() as HttpURLConnection
-        c.setRequestProperty("User-Agent", USER_AGENT)
-        c.setRequestProperty("Accept-Language", "en")
-        c.connectTimeout = 8000; c.readTimeout = 8000
-        MapMath.parseSearch(c.inputStream.bufferedReader().use { it.readText() })
+        try {
+            c.setRequestProperty("User-Agent", USER_AGENT)
+            c.setRequestProperty("Accept-Language", "en")
+            c.connectTimeout = 8000; c.readTimeout = 8000
+            MapMath.parseSearch(c.inputStream.bufferedReader().use { it.readText() })
+        } finally {
+            c.disconnect()
+        }
     } catch (_: Exception) { null }
 }

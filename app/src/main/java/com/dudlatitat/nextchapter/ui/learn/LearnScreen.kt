@@ -80,9 +80,12 @@ import com.dudlatitat.nextchapter.ui.components.readable
 import com.dudlatitat.nextchapter.ui.components.Collapsible
 import com.dudlatitat.nextchapter.ui.components.Pill
 import com.dudlatitat.nextchapter.ui.components.PinyinText
-import com.dudlatitat.nextchapter.ui.components.ScreenTitle
+import com.dudlatitat.nextchapter.ui.components.PrimaryButton
 import com.dudlatitat.nextchapter.ui.components.SectionLabel
+import com.dudlatitat.nextchapter.ui.components.HapticKind
+import com.dudlatitat.nextchapter.ui.components.rememberHaptic
 import com.dudlatitat.nextchapter.ui.theme.Night
+import com.dudlatitat.nextchapter.ui.theme.Space
 
 @Composable
 fun LearnScreen(
@@ -248,7 +251,7 @@ private fun Overview(
         val decks: @Composable () -> Unit = {
             val visible = Decks.filter { d -> d.id != "mine" || state.cards.any { it.deck == "mine" } }
             val (started, rest) = visible.partition { d -> state.cards.any { it.deck == d.id && !it.isNew } }
-            val cols = if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600) 3 else 2
+            val cols = if (wide) 3 else 2
             val grid: @Composable (List<Deck>) -> Unit = { list ->
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     list.chunked(cols).forEach { row ->
@@ -322,83 +325,6 @@ private fun DeckTile(deck: Deck, state: AppState, modifier: Modifier, onClick: (
     }
 }
 
-/** One deck as a single compact line: name, progress bar, count. */
-@Composable
-private fun DeckRow(deck: Deck, state: AppState, onClick: () -> Unit) {
-    val cards = state.cards.filter { it.deck == deck.id }
-    val started = cards.count { !it.isNew }
-    val known = cards.count { it.isKnown }
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(deck.hanzi, fontSize = if (deck.hanzi.length > 3) 13.sp else 17.sp, maxLines = 1, color = Night.sun, modifier = Modifier.width(60.dp))
-        Column(Modifier.weight(1f)) {
-            Text(deck.title, style = MaterialTheme.typography.bodyLarge, color = Night.ink)
-            Bar(if (cards.isEmpty()) 0f else started.toFloat() / cards.size, Night.jade)
-        }
-        Spacer(Modifier.width(10.dp))
-        Text(if (known > 0) "$known✓ $started/${cards.size}" else "$started/${cards.size}", style = MaterialTheme.typography.labelMedium, color = Night.muted)
-    }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun DeckDetail(deck: Deck, state: AppState, vm: MainViewModel, onBack: () -> Unit, onAdd: () -> Unit) {
-    BackHandler(onBack = onBack)
-    var confirmDelete by remember { mutableStateOf<Card?>(null) }
-    val cards = state.cards.filter { it.deck == deck.id }
-    LazyColumn(
-        Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = com.dudlatitat.nextchapter.ui.components.screenGutter(), vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = Night.ink) }
-                Column(Modifier.weight(1f)) {
-                    Text(deck.title, style = MaterialTheme.typography.headlineMedium, color = Night.ink)
-                    Text("${deck.hanzi} · tap to listen", style = MaterialTheme.typography.bodySmall, color = Night.muted)
-                }
-                if (deck.id == "mine") IconButton(onClick = onAdd) { Icon(Icons.Rounded.Add, "Add", tint = Night.sun) }
-            }
-        }
-        items(cards, key = { it.id }) { card ->
-            Box(
-                Modifier.combinedClickable(
-                    onClick = { vm.speaker.say(card.hanzi) },
-                    onLongClick = { if (card.custom) confirmDelete = card },
-                ),
-            ) {
-                GlassCard {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            HanziText(card.hanzi, 22f, align = null)
-                            PinyinText(card.pinyin, style = MaterialTheme.typography.bodyMedium)
-                            Text(card.english, style = MaterialTheme.typography.bodyMedium, color = Night.muted)
-                        }
-                        RealStar(state, card, vm)
-                        when {
-                            card.isKnown -> Pill("Known", Night.jade)
-                            !card.isNew -> Pill("Learning", Night.violet)
-                            else -> Pill("New", Night.muted)
-                        }
-                    }
-                }
-            }
-        }
-        if (deck.id == "mine") item {
-            Text("Long-press a phrase to delete it.", style = MaterialTheme.typography.bodySmall, color = Night.muted, modifier = Modifier.padding(4.dp))
-        }
-    }
-    confirmDelete?.let { card ->
-        AlertDialog(
-            onDismissRequest = { confirmDelete = null },
-            title = { Text("Delete phrase?") },
-            text = { Text("${card.hanzi} · ${card.english}") },
-            confirmButton = { TextButton(onClick = { vm.deleteCard(card); confirmDelete = null }) { Text("Delete", color = Night.coral) } },
-            dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text("Keep") } },
-        )
-    }
-}
-
 /** Which side of the card you're quizzed on. */
 private enum class Direction { READ, SAY, LISTEN }
 
@@ -432,7 +358,7 @@ private fun Review(state: AppState, vm: MainViewModel, onClose: () -> Unit, onCa
     var speaking by remember { mutableStateOf(false) }
     // Phrases missed at least once this session, for the summary at the end.
     val missed = rememberSaveable(saver = idListSaver) { mutableStateListOf<String>() }
-    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val haptic = rememberHaptic()
     // The grade just made, for a few seconds: Undo puts the card back exactly as it was.
     var undo by remember { mutableStateOf<Pair<Card, Grade>?>(null) }
     var lastGrade by remember { mutableStateOf(Grade.GOOD) }
@@ -442,7 +368,7 @@ private fun Review(state: AppState, vm: MainViewModel, onClose: () -> Unit, onCa
     val card = queue.firstOrNull()?.let { id -> state.cards.firstOrNull { it.id == id } }
 
     fun advance(c: Card, g: Grade) {
-        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+        haptic(if (g == Grade.AGAIN) HapticKind.Warning else HapticKind.Select)
         undo = c to g
         lastGrade = g
         gradeCard(c, g)
@@ -506,8 +432,8 @@ private fun Review(state: AppState, vm: MainViewModel, onClose: () -> Unit, onCa
                     }
                 }
                 if (!practice) { Spacer(Modifier.height(16.dp)); com.dudlatitat.nextchapter.ui.components.SessionPayoff(vm, payBefore) }
-                Spacer(Modifier.height(24.dp))
-                Button(onClick = onClose, colors = ButtonDefaults.buttonColors(containerColor = Night.sun, contentColor = MaterialTheme.colorScheme.onPrimary)) { Text("Back") }
+                Spacer(Modifier.height(Space.xl))
+                PrimaryButton("Back", onClose)
             }
             return@Column
         }
@@ -606,7 +532,7 @@ private fun Review(state: AppState, vm: MainViewModel, onClose: () -> Unit, onCa
                         Icon(Icons.Rounded.PlayArrow, null, tint = Night.ink); Text("Listen", color = Night.ink)
                     }
                     TextButton(onClick = { vm.speaker.say(c.hanzi, slow = true) }) { Text("Slow", color = Night.muted) }
-                    if (isShown) TextButton(onClick = { speaking = true }) { Text("🎤 Say it", color = Night.sun) }
+                    if (isShown) TextButton(onClick = { speaking = true }) { Text("Say it", color = Night.sun) }
                     if (isShown && !practice && cid == card.id) RealStar(state, c, vm, onUse = {
                         // Let the ★ burst play before the card moves on.
                         vm.recordReal(c); scope.launch { kotlinx.coroutines.delay(450); if (queue.firstOrNull() == c.id) advance(c, Grade.GOOD) }
@@ -691,34 +617,6 @@ private fun DirChip(label: String, selected: Boolean, onClick: () -> Unit) {
             selectedContainerColor = Night.sun.copy(alpha = 0.18f), selectedLabelColor = Night.sun,
             labelColor = Night.muted, containerColor = Color.Transparent,
         ),
-    )
-}
-
-@Composable
-fun AddPhraseDialog(initialHanzi: String = "", onDismiss: () -> Unit, onAdd: (String, String, String) -> Unit) {
-    var hanzi by remember { mutableStateOf(initialHanzi) }
-    var pinyin by remember { mutableStateOf(com.dudlatitat.nextchapter.data.Pinyin.fromHanzi(initialHanzi) ?: "") }
-    var english by remember { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Add a phrase") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Paste a line from WeChat you want to learn.", style = MaterialTheme.typography.bodySmall, color = Night.muted)
-                OutlinedTextField(hanzi, { hanzi = it }, label = { Text("Chinese 中文") }, singleLine = false)
-                OutlinedTextField(
-                    pinyin, { pinyin = it }, label = { Text("Pinyin") }, singleLine = true,
-                    trailingIcon = {
-                        TextButton(onClick = { com.dudlatitat.nextchapter.data.Pinyin.fromHanzi(hanzi)?.let { pinyin = it } }, enabled = hanzi.isNotBlank()) { Text("Auto") }
-                    },
-                )
-                OutlinedTextField(english, { english = it }, label = { Text("Meaning") }, singleLine = false)
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onAdd(hanzi, pinyin, english) }, enabled = hanzi.isNotBlank() && english.isNotBlank()) { Text("Add") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }
 

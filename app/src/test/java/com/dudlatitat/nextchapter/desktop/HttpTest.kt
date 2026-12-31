@@ -45,7 +45,41 @@ class HttpTest {
 
     @Test fun responsesSayHowLongTheyAre() {
         val r = String(Http.response(200, "text/plain", "hi".toByteArray()))
-        assertTrue(r.startsWith("HTTP/1.1 200 OK\r\n")); assertTrue("Content-Length: 2" in r); assertTrue(r.endsWith("\r\n\r\nhi"))
+        assertTrue(r.startsWith("HTTP/1.1 200 OK\r\n"))
+        assertTrue("Content-Length: 2" in r)
+        assertTrue("X-Frame-Options: DENY" in r)
+        assertTrue("Cross-Origin-Resource-Policy: same-origin" in r)
+        assertTrue("Referrer-Policy: no-referrer" in r)
+        assertTrue(r.endsWith("\r\n\r\nhi"))
+        assertTrue(String(Http.response(429, "text/plain", ByteArray(0))).startsWith("HTTP/1.1 429 Too Many Requests\r\n"))
+        assertTrue("Content-Security-Policy:" in String(Http.htmlResponse("<html></html>".toByteArray())))
+    }
+
+    @Test fun hostOriginAndSubnetValidationBlockRebindingAndCsrf() {
+        assertTrue(Http.isLocalHostHeader("192.168.1.42:8090", 8090))
+        assertTrue(Http.isLocalHostHeader("10.0.0.5:8091", 8091))
+        assertTrue(Http.isLocalHostHeader("172.16.2.9:8090", 8090))
+        assertTrue(Http.isLocalHostHeader("localhost:8090", 8090))
+        assertTrue(Http.isLocalHostHeader("127.0.0.1:8090", 8090))
+        assertFalse(Http.isLocalHostHeader("evil.example:8090", 8090))
+        assertFalse(Http.isLocalHostHeader("192.168.1.42:9999", 8090))
+        assertFalse(Http.isLocalHostHeader("8.8.8.8:8090", 8090))
+        assertFalse(Http.isLocalHostHeader(null, 8090))
+
+        assertTrue(Http.isSameOrigin(null, "192.168.1.42:8090"))
+        assertTrue(Http.isSameOrigin("http://192.168.1.42:8090", "192.168.1.42:8090"))
+        assertFalse(Http.isSameOrigin("https://evil.example", "192.168.1.42:8090"))
+
+        assertEquals("192.168.1.", Http.subnet24("192.168.1.42"))
+        assertNull(Http.subnet24("not-an-ip"))
+    }
+
+    @Test fun appAndFontAssetsAreWhitelisted() {
+        assertEquals("desktop/app/core.js" to "application/javascript; charset=utf-8", Http.appAsset("/app/core.js"))
+        assertEquals("desktop/app/styles.css" to "text/css; charset=utf-8", Http.appAsset("/app/styles.css"))
+        assertNull(Http.appAsset("/app/../index.html"))
+        assertEquals("nunito-regular", Http.fontKey("/fonts/nunito-regular.ttf"))
+        assertNull(Http.fontKey("/fonts/../secret.ttf"))
     }
 
     @Test fun labFilesStayInTheLabFolder() {

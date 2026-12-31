@@ -72,12 +72,16 @@ import java.net.Socket
  * change goes through Store with the same CardEdits the phone uses, so the phone's data is the
  * only copy and nothing needs syncing.
  */
-class DesktopServer(private val context: Context, private val store: Store, val port: Int = 8090) {
+class DesktopServer(
+    private val context: Context,
+    private val store: Store,
+    val port: Int = com.dudlatitat.nextchapter.BuildConfig.DESKTOP_PORT,
+) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private var scope: CoroutineScope? = null
     private var socket: ServerSocket? = null
     private val prefs = context.getSharedPreferences("desktop", Context.MODE_PRIVATE)
-    private val tokens = (prefs.getStringSet("tokens", emptySet()) ?: emptySet()).toMutableSet()
+    private val tokens = com.dudlatitat.nextchapter.security.SecretStore.getStringSet(prefs, "tokens").toMutableSet()
     /** Wakes the phone briefly after each request, so a page in use stays quick with the screen off. */
     private val wake = (context.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager)
         .newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "NextChapter:desktop").apply { setReferenceCounted(false) }
@@ -86,8 +90,7 @@ class DesktopServer(private val context: Context, private val store: Store, val 
     fun openPairing() = gate.open()
     fun closePairing() = gate.close()
     // Its own few threads (not the app's shared IO pool), and a cap on open connections.
-    private val pool = java.util.concurrent.Executors.newFixedThreadPool(12)
-    private val dispatcher = pool.asCoroutineDispatcher()
+    private var pool: java.util.concurrent.ExecutorService? = null
     private val slots = java.util.concurrent.Semaphore(12)
 
     private val _code = MutableStateFlow(Http.pairingCode())
@@ -129,7 +132,10 @@ class DesktopServer(private val context: Context, private val store: Store, val 
 
     /** Unpairs every computer; they'll need the code again. */
     fun forgetAll() {
-        synchronized(tokens) { tokens.clear(); prefs.edit().putStringSet("tokens", emptySet()).apply() }
+        synchronized(tokens) {
+            tokens.clear()
+            com.dudlatitat.nextchapter.security.SecretStore.putStringSet(prefs, "tokens", emptySet())
+        }
         _paired.value = 0
         _code.value = Http.pairingCode()
     }
@@ -148,6 +154,9 @@ class DesktopServer(private val context: Context, private val store: Store, val 
 
     fun start() {
         if (scope != null) return
+        val exec = java.util.concurrent.Executors.newFixedThreadPool(12)
+        pool = exec
+        val dispatcher = exec.asCoroutineDispatcher()
         val s = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         scope = s
         s.launch {
@@ -171,7 +180,8 @@ class DesktopServer(private val context: Context, private val store: Store, val 
         try { socket?.close() } catch (_: Exception) {}
         socket = null
         s?.cancel()
-        pool.shutdownNow()
+        pool?.shutdownNow()
+        pool = null
         if (wake.isHeld) wake.release()
     }
 
@@ -180,6 +190,10 @@ class DesktopServer(private val context: Context, private val store: Store, val 
             try {
                 c.soTimeout = 10_000
                 if (!Http.isLocal(c.inetAddress)) { c.getOutputStream().write(Http.response(403, "text/plain", "Home network only".toByteArray())); return }
+                if (!c.inetAddress.isLoopbackAddress && !Desktop.isTrustedNetwork(context)) {
+                    c.getOutputStream().write(Http.response(403, "text/plain", "Paused: not on your home Wi-Fi. Trust this Wi-Fi in Settings -> Use on my computer.".toByteArray()))
+                    return
+                }
                 val input = c.getInputStream()
                 // Read the head (up to the blank line), then the body by Content-Length.
                 val head = ByteArrayOutputStream()
@@ -193,7 +207,16 @@ class DesktopServer(private val context: Context, private val store: Store, val 
                     if (head.size() > 16 * 1024) return
                 }
                 val (method, target, headers) = Http.parseHead(head.toString(Charsets.UTF_8.name()).trimEnd()) ?: return
+                if (!Http.isLocalHostHeader(headers["host"], port)) {
+                    c.getOutputStream().write(Http.response(403, "text/plain", "Invalid host".toByteArray()))
+                    return
+                }
+                if (method == "POST" && !Http.isSameOrigin(headers["origin"], headers["host"])) {
+                    c.getOutputStream().write(Http.response(403, "text/plain", "Cross-origin blocked".toByteArray()))
+                    return
+                }
                 val length = headers["content-length"]?.toIntOrNull() ?: 0
+                if (length < 0) { c.getOutputStream().write(Http.response(400, "text/plain", "Bad Content-Length".toByteArray())); return }
                 if (length > Http.MAX_BODY) { c.getOutputStream().write(Http.response(413, "text/plain", ByteArray(0))); return }
                 val body = ByteArray(length).also { var n = 0; while (n < length) { val r = input.read(it, n, length - n); if (r < 0) break; n += r } }
                 val (path, query) = Http.splitTarget(target)
@@ -207,10 +230,30 @@ class DesktopServer(private val context: Context, private val store: Store, val 
 
     private fun DCardOf(c: Card, real: Int = 0) = DCard(c.id, c.hanzi, c.pinyin, c.english, c.deck, c.isNew, c.custom, c.isKnown, com.dudlatitat.nextchapter.Speaker.md5(c.hanzi.trim()), real)
 
+    private fun fontResId(key: String): Int? = when (key) {
+        "fraunces-medium" -> com.dudlatitat.nextchapter.R.font.fraunces_medium
+        "fraunces-semibold" -> com.dudlatitat.nextchapter.R.font.fraunces_semibold
+        "nunito-regular" -> com.dudlatitat.nextchapter.R.font.nunito_regular
+        "nunito-semibold" -> com.dudlatitat.nextchapter.R.font.nunito_semibold
+        "nunito-bold" -> com.dudlatitat.nextchapter.R.font.nunito_bold
+        "jbmono-medium" -> com.dudlatitat.nextchapter.R.font.jbmono_medium
+        else -> null
+    }
+
     private fun route(method: String, path: String, query: Map<String, String>, headers: Map<String, String>, body: String): ByteArray {
         if (method == "GET" && (path == "/" || path == "/index.html")) {
             val page = context.assets.open("desktop/index.html").use { it.readBytes() }
-            return Http.response(200, "text/html; charset=utf-8", page)
+            return Http.htmlResponse(page)
+        }
+        // Bundled desktop SPA modules (/app/*.js, /app/*.css) and res/font/*.ttf (0 KB APK bloat).
+        if (method == "GET") Http.appAsset(path)?.let { (asset, mime) ->
+            val bytes = try { context.assets.open(asset).use { it.readBytes() } } catch (_: Exception) { return bad(404, "Not found") }
+            return Http.response(200, mime, bytes)
+        }
+        if (method == "GET") Http.fontKey(path)?.let { key ->
+            val id = fontResId(key) ?: return bad(404, "No such font")
+            val bytes = try { context.resources.openRawResource(id).use { it.readBytes() } } catch (_: Exception) { return bad(404, "No such font") }
+            return Http.response(200, "font/ttf", bytes, cacheControl = "public, max-age=604800")
         }
         // IT Lab practice files: public study material (no personal data), so like the page itself
         // they load without the pairing token (a script tag can't send one).
@@ -231,12 +274,17 @@ class DesktopServer(private val context: Context, private val store: Store, val 
                 return bad(401, "That code doesn't match. Check the phone.")
             }
             gate.paired()
+            if (Desktop.homeSubnet(context) == null) Desktop.trustCurrentNetwork(context)
             val t = Http.token()
-            synchronized(tokens) { tokens += t; prefs.edit().putStringSet("tokens", tokens.toSet()).apply() }
+            synchronized(tokens) {
+                tokens += t
+                com.dudlatitat.nextchapter.security.SecretStore.putStringSet(prefs, "tokens", tokens.toSet())
+            }
             _paired.value = tokens.size
             return ok(json.encodeToString(PairOut(t)))
         }
-        val token = headers["x-token"] ?: query["t"]
+        // Strict header-only token: never accept tokens in URL query strings (?t=) where they leak to logs/history.
+        val token = headers["x-token"]
         if (synchronized(tokens) { tokens.none { Http.same(it, token) } }) return bad(401, "Not paired")
         // Paired requests only: keep the phone awake a little so the page stays quick with the screen off.
         // (Not the remote's waiting request, which is always open while the page is.)

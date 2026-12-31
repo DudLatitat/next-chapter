@@ -166,7 +166,11 @@ jobs:
           NC_KEYSTORE: ${{ runner.temp }}/nc.jks
         run: |
           set -o pipefail
-          ./gradlew :app:testReleaseUnitTest :app:assembleRelease --stacktrace 2>&1 | tee build.log
+          if [ "$GITHUB_REF" = "refs/heads/main" ]; then
+            ./gradlew :app:testReleaseUnitTest :app:assembleRelease --stacktrace 2>&1 | tee build.log
+          else
+            ./gradlew :app:testBetaUnitTest :app:assembleBeta --stacktrace 2>&1 | tee build.log
+          fi
       # Repeat compiler errors as one annotation, readable without the full log.
       - name: Summarise build errors
         if: failure()
@@ -176,15 +180,25 @@ jobs:
           errors=${errors//$'\n'/'%0A'}
           echo "::error title=Build errors::${errors:-No error lines found; see the full log.}"
       - name: Rename APK
-        run: cp app/build/outputs/apk/release/app-release.apk next-chapter-1.${{ github.run_number }}.apk
+        run: |
+          if [ "$GITHUB_REF" = "refs/heads/main" ]; then
+            cp app/build/outputs/apk/release/app-release.apk next-chapter-1.${{ github.run_number }}.apk
+          else
+            cp app/build/outputs/apk/beta/app-beta.apk next-chapter-beta-1.${{ github.run_number }}.apk
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: next-chapter-apk
           path: next-chapter-*.apk
-      # Newest APK always at the "latest" release, easy to grab on the phone.
+      # Main publishes to "latest"; beta/feature branches publish a separate "beta" pre-release so "latest" stays untouched.
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release delete latest --yes --cleanup-tag || true
-          gh release create latest next-chapter-*.apk --title "Next Chapter 1.${{ github.run_number }}" --notes "Build ${{ github.run_number }} from ${GITHUB_SHA::7}" --latest
+          if [ "$GITHUB_REF" = "refs/heads/main" ]; then
+            gh release delete latest --yes --cleanup-tag || true
+            gh release create latest next-chapter-*.apk --title "Next Chapter 1.${{ github.run_number }}" --notes "Build ${{ github.run_number }} from ${GITHUB_SHA::7}" --latest
+          else
+            gh release delete beta --yes --cleanup-tag || true
+            gh release create beta next-chapter-beta-*.apk --title "Next Chapter Beta 1.${{ github.run_number }}" --notes "Beta build ${{ github.run_number }} from ${GITHUB_REF_NAME} (${GITHUB_SHA::7}). Installs side-by-side with Next Chapter." --prerelease
+          fi

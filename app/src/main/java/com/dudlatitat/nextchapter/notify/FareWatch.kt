@@ -54,8 +54,8 @@ object FareWatch {
 
     private fun prefs(context: Context) = context.getSharedPreferences("fares", Context.MODE_PRIVATE)
 
-    fun key(context: Context): String? = prefs(context).getString("serpapi_key", null)?.takeIf { it.isNotBlank() }
-    fun setKey(context: Context, key: String) { prefs(context).edit().putString("serpapi_key", key.trim()).apply(); schedule(context) }
+    fun key(context: Context): String? = com.dudlatitat.nextchapter.security.SecretStore.getString(prefs(context), "serpapi_key")?.takeIf { it.isNotBlank() }
+    fun setKey(context: Context, key: String) { com.dudlatitat.nextchapter.security.SecretStore.putString(prefs(context), "serpapi_key", key.trim()); schedule(context) }
 
     const val MONTHLY_FREE = 250
     /** Kept back each month for tapping "Check now". */
@@ -201,7 +201,7 @@ object FareWatch {
                 val fromSweep = pairs[a.cursor % pairs.size] == (out to back)
                 val why = if (fromSweep) "sweep ${a.cursor % pairs.size + 1}/${pairs.size}" else "re-check of a cheap pair"
                 val result = try { search(key, a, out, back) } catch (e: Exception) {
-                    val msg = e.message?.take(120) ?: e.javaClass.simpleName
+                    val msg = com.dudlatitat.nextchapter.data.SafeLinks.sanitizeErrorMessage(e.message ?: e.javaClass.simpleName)
                     notes += "Couldn't reach SerpApi ($msg)"
                     log(context, a.id, "error", "${short(out)}–${short(back)}: $msg. Stopped this run (failed searches aren't charged).")
                     break@alerts
@@ -272,12 +272,17 @@ object FareWatch {
         }
         val url = "https://serpapi.com/search.json?" + params.entries.joinToString("&") { "${it.key}=${enc(it.value)}" }
         val c = URL(url).openConnection() as HttpURLConnection
-        c.connectTimeout = 20_000; c.readTimeout = 60_000
-        val code = c.responseCode
-        val body = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
+        val body = try {
+            c.connectTimeout = 20_000; c.readTimeout = 60_000
+            val code = c.responseCode
+            (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
+        } finally {
+            c.disconnect()
+        }
         val json = Json.parseToJsonElement(body).jsonObject
         json["error"]?.jsonPrimitive?.content?.let { if (!it.contains("hasn't returned any results", true)) throw IllegalStateException(it) }
-        val page = (json["search_metadata"] as? JsonObject)?.get("google_flights_url")?.jsonPrimitive?.content ?: ""
+        val rawPage = (json["search_metadata"] as? JsonObject)?.get("google_flights_url")?.jsonPrimitive?.content ?: ""
+        val page = if (com.dudlatitat.nextchapter.data.SafeLinks.isSafeExternalUrl(rawPage, setOf("google.com"))) rawPage else ""
         fun time(t: String?) = t?.substringAfter(' ', t) ?: ""
         val options = listOf("best_flights", "other_flights").flatMap { k ->
             json[k]?.jsonArray.orEmpty().mapNotNull { el ->
@@ -332,8 +337,10 @@ object FareWatch {
         val nm = context.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "Fare alerts", NotificationManager.IMPORTANCE_HIGH))
         val out = LocalDate.parse(f.depart); val back = LocalDate.parse(f.returnDate)
+        val safeUrl = f.url.takeIf { com.dudlatitat.nextchapter.data.SafeLinks.isSafeExternalUrl(it, setOf("google.com")) }
+            ?: googleFlightsUrl(a, f.depart, f.returnDate)
         val search = PendingIntent.getActivity(
-            context, 10, Intent(Intent.ACTION_VIEW, Uri.parse(f.url.ifBlank { googleFlightsUrl(a, f.depart, f.returnDate) })),
+            context, 10, Intent(Intent.ACTION_VIEW, Uri.parse(safeUrl)),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val open = PendingIntent.getActivity(context, 11, Intent(context, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)

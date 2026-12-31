@@ -19,6 +19,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,7 +57,7 @@ fun TodayThree(
     val plan = remember(state, day) { DayPlan.today(state, day) }
     val streak = remember(state, day) { com.dudlatitat.nextchapter.data.Stats.streak(state, day) }
     val titleColor by animateColorAsState(if (plan.finished) Night.jade else Night.ink, label = "threeTitle")
-    com.dudlatitat.nextchapter.ui.components.HeroCard(accent = if (plan.finished) Night.jade else Night.sun) {
+    GlassCard(highlight = plan.finished) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.Bottom) {
@@ -72,36 +75,39 @@ fun TodayThree(
             }
             if (streak > 0) com.dudlatitat.nextchapter.ui.components.StatTile("🔥$streak", if (streak == 1) "day" else "days", Night.sun)
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(com.dudlatitat.nextchapter.ui.theme.Space.m))
         val next = plan.items.indexOfFirst { !it.done }
         // After wind-down: no Go buttons, nothing breathing. Just where the day ended up.
         val still = com.dudlatitat.nextchapter.ui.components.LocalReduceMotion.current
         plan.items.forEachIndexed { i, item -> QuestRow(item, isNext = !quiet && i == next, breathe = !calm && !quiet && !still && i == next) { onItem(item) } }
-        // Prayer: a quiet fourth row (it isn't one of the three, but it's part of the day).
+        // Prayer: a quiet fourth row (canonical Faith pillar color = Night.pearl).
         val prayed = day in state.prayedDays
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 52.dp).pressClick(onClick = onPrayer).padding(vertical = 6.dp),
+            Modifier.fillMaxWidth().heightIn(min = 52.dp).pressClick(onClick = onPrayer).padding(vertical = com.dudlatitat.nextchapter.ui.theme.Space.xs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            com.dudlatitat.nextchapter.ui.components.IconBadge("祷", if (prayed) Night.jade else Night.violet, 44.dp, filled = prayed)
-            Spacer(Modifier.width(14.dp))
+            com.dudlatitat.nextchapter.ui.components.IconBadge(
+                com.dudlatitat.nextchapter.ui.components.Glyph.FAITH, 44.dp, filled = prayed,
+                colorOverride = if (prayed) Night.jade else null,
+            )
+            Spacer(Modifier.width(com.dudlatitat.nextchapter.ui.theme.Space.m))
             Text(if (prayed) "Prayed today ✓" else "Prayer for today", style = MaterialTheme.typography.bodyMedium, color = if (prayed) Night.jade else Night.muted, modifier = Modifier.weight(1f))
-            if (!prayed) Text("🙏", style = MaterialTheme.typography.titleMedium)
+            if (!prayed) Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Night.muted)
         }
         // 汉字: one new character a day (quiet, like prayer; not one of the three).
         val ch = com.dudlatitat.nextchapter.data.Characters.today(state, day)
         val learned = com.dudlatitat.nextchapter.data.Characters.learnedToday(state, day)
         if (ch != null || learned != null) Row(
-            Modifier.fillMaxWidth().heightIn(min = 52.dp).pressClick(onClick = onChar).padding(vertical = 6.dp),
+            Modifier.fillMaxWidth().heightIn(min = 52.dp).pressClick(onClick = onChar).padding(vertical = com.dudlatitat.nextchapter.ui.theme.Space.xs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             com.dudlatitat.nextchapter.ui.components.IconBadge(ch ?: learned!!, if (ch == null) Night.jade else Night.sun, 44.dp, filled = ch == null)
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(com.dudlatitat.nextchapter.ui.theme.Space.m))
             Text(
                 if (ch != null) "Today's character" else "Character learned ✓",
                 style = MaterialTheme.typography.bodyMedium, color = if (ch == null) Night.jade else Night.muted, modifier = Modifier.weight(1f),
             )
-            if (ch != null) Text("›", style = MaterialTheme.typography.titleLarge, color = Night.muted)
+            if (ch != null) Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Night.muted)
         }
     }
 }

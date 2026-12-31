@@ -7,8 +7,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -61,7 +65,7 @@ fun NowHero(
                 Text("Your line for tonight", style = MaterialTheme.typography.labelMedium, color = Night.muted)
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.pressClick { vm.speaker.say(t.hanzi) }) {
                     Column(Modifier.weight(1f)) { HanziText(t.hanzi, 24f, align = null); PinyinText(t.pinyin, style = MaterialTheme.typography.bodyMedium) }
-                    Text("🔊", style = MaterialTheme.typography.titleLarge)
+                    Icon(Icons.Rounded.PlayArrow, "Listen", tint = Night.rose)
                 }
             }
         }
@@ -120,7 +124,7 @@ fun PhraseOfDay(card: com.dudlatitat.nextchapter.data.Card, vm: MainViewModel, l
             PinyinText(card.pinyin, style = MaterialTheme.typography.bodyMedium)
             Text(card.english, style = MaterialTheme.typography.bodySmall, color = Night.muted)
         }
-        Text("🔊", style = MaterialTheme.typography.titleLarge)
+        Icon(Icons.Rounded.PlayArrow, "Listen", tint = Night.sun)
     }
 }
 
@@ -135,17 +139,17 @@ fun PillarStrip(state: AppState, onPillar: (Pillars.Id) -> Unit) {
     )
     GlassCard {
         Text("Your three years", style = MaterialTheme.typography.labelLarge, color = Night.muted)
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(com.dudlatitat.nextchapter.ui.theme.Space.s))
         pillars.chunked(3).forEach { row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(com.dudlatitat.nextchapter.ui.theme.Space.s)) {
                 row.forEach { p ->
                     val c = colors.getValue(p.id)
                     Row(
-                        Modifier.weight(1f).pressClick { onPillar(p.id) }.padding(vertical = 8.dp),
+                        Modifier.weight(1f).heightIn(min = 48.dp).pressClick { onPillar(p.id) }.padding(vertical = com.dudlatitat.nextchapter.ui.theme.Space.s),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        IconBadge(p.glyph, c, 34.dp)
-                        Spacer(Modifier.width(8.dp))
+                        IconBadge(p.glyph, c, 36.dp)
+                        Spacer(Modifier.width(com.dudlatitat.nextchapter.ui.theme.Space.s))
                         Column {
                             Text(p.value, style = MaterialTheme.typography.labelLarge.merge(MonoStyle), color = Night.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(p.name, style = MaterialTheme.typography.labelSmall, color = Night.muted, maxLines = 1)
@@ -154,58 +158,5 @@ fun PillarStrip(state: AppState, onPillar: (Pillars.Id) -> Unit) {
                 }
             }
         }
-    }
-}
-
-/**
- * Your day as one line (work, home, the call, wind-down) with her sleep and work underneath in
- * your time, and a "now" marker. So you can see when she's free without doing time math.
- */
-@Composable
-fun DayTimeline(state: AppState, nowMinute: Int, onOpen: () -> Unit = {}) {
-    val day = today()
-    val zone = java.time.ZoneId.systemDefault()
-    val mine = remember(state, day) { DayLine.mine(state, day) }
-    val hers = remember(day, zone) { DayLine.hers(day, zone) }
-    val from = 5 * 60
-    val to = 24 * 60
-    fun color(k: DayLine.Kind): Color = when (k) {
-        DayLine.Kind.WORK -> Night.violet
-        DayLine.Kind.HOME -> Night.mint.copy(alpha = 0.55f)
-        DayLine.Kind.CALL -> Night.rose
-        DayLine.Kind.WIND_DOWN -> Night.muted.copy(alpha = 0.5f)
-        DayLine.Kind.HER_SLEEP -> Night.pearl.copy(alpha = 0.25f)
-        DayLine.Kind.HER_WORK -> Night.rose.copy(alpha = 0.3f)
-    }
-    GlassCard(onClick = onOpen) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Today, both days", style = MaterialTheme.typography.labelLarge, color = Night.muted, modifier = Modifier.weight(1f))
-            Text(NowPlan.callLine(nowMinute), style = MonoStyle, color = Night.rose)
-        }
-        Spacer(Modifier.height(10.dp))
-        Text("You", style = MaterialTheme.typography.labelSmall, color = Night.muted)
-        Canvas(Modifier.fillMaxWidth().height(14.dp)) {
-            val w = size.width
-            fun x(m: Int) = ((m - from).coerceIn(0, to - from)) / (to - from).toFloat() * w
-            drawRoundRect(Night.outline.copy(alpha = 0.5f), size = size, cornerRadius = CornerRadius(7.dp.toPx()))
-            mine.forEach { b -> if (b.to > from) drawRoundRect(color(b.kind), topLeft = Offset(x(b.from), 0f), size = Size(x(b.to) - x(b.from), size.height), cornerRadius = CornerRadius(7.dp.toPx())) }
-            val n = x(nowMinute)
-            drawLine(Night.ink, Offset(n, -4f), Offset(n, size.height + 4f), strokeWidth = 2.dp.toPx())
-        }
-        Spacer(Modifier.height(6.dp))
-        Text(state.herName.trim().ifEmpty { "Her" }, style = MaterialTheme.typography.labelSmall, color = Night.muted)
-        Canvas(Modifier.fillMaxWidth().height(10.dp)) {
-            val w = size.width
-            fun x(m: Int) = ((m - from).coerceIn(0, to - from)) / (to - from).toFloat() * w
-            drawRoundRect(Night.outline.copy(alpha = 0.3f), size = size, cornerRadius = CornerRadius(5.dp.toPx()))
-            hers.forEach { b -> if (b.to > from) drawRoundRect(color(b.kind), topLeft = Offset(x(b.from), 0f), size = Size(x(b.to) - x(b.from), size.height), cornerRadius = CornerRadius(5.dp.toPx())) }
-            val n = x(nowMinute)
-            drawLine(Night.ink.copy(alpha = 0.6f), Offset(n, -3f), Offset(n, size.height + 3f), strokeWidth = 1.5.dp.toPx())
-        }
-        Spacer(Modifier.height(4.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            listOf("5a", "11a", "6p", "12a").forEach { Text(it, style = MonoStyle, color = Night.muted) }
-        }
-        Text("Rose = her workday, pale = she's asleep (in your time).", style = MaterialTheme.typography.labelSmall, color = Night.muted)
     }
 }

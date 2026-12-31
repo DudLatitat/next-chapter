@@ -8,7 +8,7 @@ object Stories {
 
     val all = listOf(
         Story(
-            "morning", "Rudy's morning", "早上", 1,
+            "morning", "A busy morning", "早上", 1,
             listOf(
                 s("早上七点，我起床了。", "zǎoshang qī diǎn, wǒ qǐchuáng le.", "At seven in the morning, I got up."),
                 s("我很累，但是我很开心。", "wǒ hěn lèi, dànshì wǒ hěn kāixīn.", "I'm tired, but I'm happy."),

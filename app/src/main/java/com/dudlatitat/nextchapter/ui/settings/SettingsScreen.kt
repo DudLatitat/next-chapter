@@ -30,7 +30,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -45,6 +44,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.dudlatitat.nextchapter.MainViewModel
@@ -72,33 +73,56 @@ fun SettingsScreen(state: AppState, vm: MainViewModel, onBack: () -> Unit) {
     var pickingTime by remember { mutableStateOf(false) }
     var pickingRoutine by remember { mutableStateOf<String?>(null) }
 
+    val feedback = com.dudlatitat.nextchapter.ui.components.LocalFeedback.current
+    fun notify(msg: String) {
+        feedback?.show(msg) ?: Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+    }
     val askNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         vm.setReminder(granted, state.reminderMinutes)
-        if (!granted) Toast.makeText(context, "Notifications are off for Next Chapter", Toast.LENGTH_SHORT).show()
+        if (!granted) notify("Notifications are off for Next Chapter")
     }
     val askEvening = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (!granted) Toast.makeText(context, "Notifications are off for Next Chapter", Toast.LENGTH_SHORT).show()
+        if (!granted) notify("Notifications are off for Next Chapter")
     }
     // Voice log: numbers from your Say-it attempts (no audio), exported to measure tone models on your voice.
     var logTick by remember { mutableStateOf(0) }
     var logOn by remember { mutableStateOf(com.dudlatitat.nextchapter.speech.VoiceLog.enabled(context)) }
     val logCount = remember(logTick) { com.dudlatitat.nextchapter.speech.VoiceLog.read(context).size }
     val exportLog = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        // A cloud folder or a revoked permission can refuse the file: don't crash over it.
-        if (uri != null) try { context.contentResolver.openOutputStream(uri)?.use { it.write(com.dudlatitat.nextchapter.speech.VoiceLog.export(context).toByteArray()) } } catch (_: Exception) {}
+        if (uri == null) return@rememberLauncherForActivityResult
+        val ok = try {
+            context.contentResolver.openOutputStream(uri)?.use { it.write(com.dudlatitat.nextchapter.speech.VoiceLog.export(context).toByteArray()) } != null
+        } catch (_: Exception) { false }
+        notify(if (ok) "Voice log exported" else "Couldn't export the voice log")
     }
     val exportFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         val ok = try {
             context.contentResolver.openOutputStream(uri)?.use { it.write(vm.store.export().toByteArray()) } != null
         } catch (_: Exception) { false }
-        Toast.makeText(context, if (ok) "Backup saved" else "Couldn't save the backup", Toast.LENGTH_SHORT).show()
+        notify(if (ok) "Backup saved" else "Couldn't save the backup")
     }
     var pendingRestore by remember { mutableStateOf<String?>(null) }
     val importFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        pendingRestore = try { context.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() } } catch (_: Exception) { null }
-        if (pendingRestore == null) Toast.makeText(context, "Couldn't read that file", Toast.LENGTH_SHORT).show()
+        // Guard against accidentally selecting a huge non-backup file (10 MB cap).
+        val maxBytes = 10 * 1024 * 1024
+        pendingRestore = try {
+            context.contentResolver.openInputStream(uri)?.use { stream ->
+                val buf = java.io.ByteArrayOutputStream()
+                val chunk = ByteArray(16 * 1024)
+                var total = 0
+                while (true) {
+                    val n = stream.read(chunk)
+                    if (n < 0) break
+                    total += n
+                    if (total > maxBytes) throw IllegalStateException("File too large")
+                    buf.write(chunk, 0, n)
+                }
+                buf.toString(Charsets.UTF_8.name())
+            }
+        } catch (_: Exception) { null }
+        if (pendingRestore == null) notify("Couldn't read that file (max 10 MB JSON)")
     }
 
     Column(
@@ -123,7 +147,8 @@ fun SettingsScreen(state: AppState, vm: MainViewModel, onBack: () -> Unit) {
                 row("remind", "铃", Night.sun, if (state.reminderOn) "Practice reminder at ${timeLabel(state.reminderMinutes)} · never 7–8 pm" else "Practice reminder off · evening plan, wake time", false)
                 row("learn", "学", Night.jade, "${state.dailyReviews} for today · ${state.newPerDay} new a day · voice", false)
                 val lookNow = com.dudlatitat.nextchapter.ui.components.LocalLook.current
-                row("look", "看", Night.pearl, (if (lookNow?.glass?.value != false) "Glass on" else "Solid cards") + " · " + (if (lookNow?.calm?.value == true) "calm motion" else "full motion"), false)
+                val themeLabel = when (lookNow?.theme?.value) { "light" -> "Daylight"; "trip" -> "Auto in Trip Mode"; else -> "Night-Sea" }
+                row("look", "看", Night.pearl, "$themeLabel · " + (if (lookNow?.glass?.value != false) "glass on" else "solid cards"), false)
                 row("trip", "旅", Night.violet, "Trip mode · use on my computer", false)
                 row("backup", "存", Night.sun, "Save or restore everything", true)
             }
@@ -132,12 +157,14 @@ fun SettingsScreen(state: AppState, vm: MainViewModel, onBack: () -> Unit) {
         if (section == "her") {
         SectionLabel("You & her")
         GlassCard {
+            var myName by remember { mutableStateOf(state.myName) }
             var herName by remember { mutableStateOf(state.herName) }
             var herCity by remember { mutableStateOf(state.herCity) }
-            Text("Name and city on Today", style = MaterialTheme.typography.titleMedium, color = Night.ink)
-            Text("Saved only on this phone (and in your backups), never in the app's code.", style = MaterialTheme.typography.bodySmall, color = Night.muted)
-            androidx.compose.material3.OutlinedTextField(herName, { herName = it.take(30); vm.setHer(herName, herCity) }, label = { Text("Her name") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
-            androidx.compose.material3.OutlinedTextField(herCity, { herCity = it.take(40); vm.setHer(herName, herCity) }, label = { Text("Her city") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            Text("Names and city on Today", style = MaterialTheme.typography.titleMedium, color = Night.ink)
+            Text("Stored only on this phone and your backups.", style = MaterialTheme.typography.bodySmall, color = Night.muted)
+            androidx.compose.material3.OutlinedTextField(myName, { myName = it.take(30); vm.setMe(myName) }, label = { Text("Your name (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+            androidx.compose.material3.OutlinedTextField(herName, { herName = it.take(30); vm.setHer(herName, herCity) }, label = { Text("Her name") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+            androidx.compose.material3.OutlinedTextField(herCity, { herCity = it.take(40); vm.setHer(herName, herCity) }, label = { Text("Her city") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
         }
 
         WorkHomeCard(state, vm)
@@ -227,9 +254,15 @@ fun SettingsScreen(state: AppState, vm: MainViewModel, onBack: () -> Unit) {
                     Text("Phrases for today", style = MaterialTheme.typography.titleMedium, color = Night.ink)
                     Text("Your daily review number. After it: \"keep going?\"", style = MaterialTheme.typography.bodySmall, color = Night.muted)
                 }
-                TextButton(onClick = { vm.updatePlan { it.copy(dailyReviews = (it.dailyReviews - 5).coerceAtLeast(5)) } }) { Text("−", style = MaterialTheme.typography.titleLarge) }
+                TextButton(
+                    onClick = { vm.updatePlan { it.copy(dailyReviews = (it.dailyReviews - 5).coerceAtLeast(5)) } },
+                    modifier = Modifier.semantics { contentDescription = "Decrease daily phrases" },
+                ) { Text("−", style = MaterialTheme.typography.titleLarge) }
                 Text("${state.dailyReviews}", style = MaterialTheme.typography.titleLarge.merge(com.dudlatitat.nextchapter.ui.theme.MonoStyle), color = Night.ink)
-                TextButton(onClick = { vm.updatePlan { it.copy(dailyReviews = (it.dailyReviews + 5).coerceAtMost(100)) } }) { Text("+", style = MaterialTheme.typography.titleLarge) }
+                TextButton(
+                    onClick = { vm.updatePlan { it.copy(dailyReviews = (it.dailyReviews + 5).coerceAtMost(100)) } },
+                    modifier = Modifier.semantics { contentDescription = "Increase daily phrases" },
+                ) { Text("+", style = MaterialTheme.typography.titleLarge) }
             }
         }
         GlassCard {
@@ -238,9 +271,15 @@ fun SettingsScreen(state: AppState, vm: MainViewModel, onBack: () -> Unit) {
                     Text("New phrases per day", style = MaterialTheme.typography.titleMedium, color = Night.ink)
                     Text("More means faster progress but more reviews later", style = MaterialTheme.typography.bodySmall, color = Night.muted)
                 }
-                TextButton(onClick = { vm.updatePlan { it.copy(newPerDay = (it.newPerDay - 1).coerceAtLeast(1)) } }) { Text("−", style = MaterialTheme.typography.titleLarge) }
+                TextButton(
+                    onClick = { vm.updatePlan { it.copy(newPerDay = (it.newPerDay - 1).coerceAtLeast(1)) } },
+                    modifier = Modifier.semantics { contentDescription = "Decrease new phrases per day" },
+                ) { Text("−", style = MaterialTheme.typography.titleLarge) }
                 Text("${state.newPerDay}", style = MaterialTheme.typography.titleLarge, color = Night.ink)
-                TextButton(onClick = { vm.updatePlan { it.copy(newPerDay = (it.newPerDay + 1).coerceAtMost(30)) } }) { Text("+", style = MaterialTheme.typography.titleLarge) }
+                TextButton(
+                    onClick = { vm.updatePlan { it.copy(newPerDay = (it.newPerDay + 1).coerceAtMost(30)) } },
+                    modifier = Modifier.semantics { contentDescription = "Increase new phrases per day" },
+                ) { Text("+", style = MaterialTheme.typography.titleLarge) }
             }
         }
 
@@ -278,11 +317,30 @@ fun SettingsScreen(state: AppState, vm: MainViewModel, onBack: () -> Unit) {
         if (section == "look") {
             val lk = com.dudlatitat.nextchapter.ui.components.LocalLook.current
             val prefs = androidx.compose.runtime.remember { com.dudlatitat.nextchapter.ui.components.uiPrefs(context) }
-            if (lk != null) com.dudlatitat.nextchapter.ui.components.ListGroup {
-                LookSwitch("Glass effects", "Frosted, see-through cards. Off: plain solid cards.", lk.glass.value) { lk.glass.value = it; prefs.edit().putBoolean("look.glass", it).apply() }
-                LookSwitch("Calm motion", "No breathing glow, sparks or drifting lanterns.", lk.calm.value) { lk.calm.value = it; prefs.edit().putBoolean("look.calm", it).apply() }
+            if (lk != null) {
+                SectionLabel("Theme")
+                GlassCard {
+                    Text("Color mode", style = MaterialTheme.typography.titleMedium, color = Night.ink)
+                    Text("Daylight boosts outdoor readability while travelling.", style = MaterialTheme.typography.bodySmall, color = Night.muted)
+                    Spacer(Modifier.height(12.dp))
+                    val modes = listOf("dark" to "Night-Sea", "light" to "Daylight", "trip" to "Auto in Trip")
+                    com.dudlatitat.nextchapter.ui.components.SegmentedChips(
+                        modes.map { it.second to Night.sun },
+                        selected = modes.indexOfFirst { it.first == lk.theme.value }.coerceAtLeast(0),
+                        onSelect = { idx ->
+                            val picked = modes[idx].first
+                            lk.theme.value = picked
+                            prefs.edit().putString("look.theme", picked).apply()
+                        },
+                    )
+                }
+                SectionLabel("Effects")
+                com.dudlatitat.nextchapter.ui.components.ListGroup {
+                    LookSwitch("Glass effects", "Frosted cards in Night-Sea. Off: solid cards.", lk.glass.value) { lk.glass.value = it; prefs.edit().putBoolean("look.glass", it).apply() }
+                    LookSwitch("Calm motion", "Pauses twinkling stars, breathing glows, sparks, and haptics.", lk.calm.value) { lk.calm.value = it; prefs.edit().putBoolean("look.calm", it).apply() }
+                }
             }
-            Text("Fonts: Nunito, Fraunces and JetBrains Mono, all under the SIL Open Font License. Stroke order and character parts: Make Me a Hanzi / hanzi-writer-data, Arphic Public License.", style = MaterialTheme.typography.labelSmall, color = Night.muted, modifier = Modifier.padding(top = 8.dp))
+            Text("Credits: Nunito, Fraunces, JetBrains Mono (SIL OFL) · Make Me a Hanzi / hanzi-writer-data (Arphic PL) · CC-CEDICT (CC BY-SA 4.0) · Vosk (Apache 2.0) · OpenStreetMap contributors (ODbL).", style = MaterialTheme.typography.labelSmall, color = Night.muted, modifier = Modifier.padding(top = 8.dp))
         }
         if (section == "trip") {
         SectionLabel("Trip mode")
@@ -365,7 +423,7 @@ fun SettingsScreen(state: AppState, vm: MainViewModel, onBack: () -> Unit) {
             confirmButton = {
                 TextButton(onClick = {
                     val ok = vm.restore(text)
-                    Toast.makeText(context, if (ok) "Restored" else "That isn't a Next Chapter backup", Toast.LENGTH_SHORT).show()
+                    notify(if (ok) "Backup restored" else "That isn't a Next Chapter backup")
                     pendingRestore = null
                 }) { Text("Restore", color = Night.coral) }
             },

@@ -132,31 +132,51 @@ fun NextChapterApp(vm: MainViewModel, openStudy: Boolean = false, onStudyOpened:
     val claim = androidx.compose.runtime.remember(state, day) { com.dudlatitat.nextchapter.data.Payoff.claimDue(state, day) }
     val callTime = com.dudlatitat.nextchapter.data.Life.isCallTime(java.time.LocalTime.now())
 
-    // Look (Settings → Look): glass on unless turned off; calm motion if chosen or the phone has animations off.
+    // Look (Settings → Look): glass, calm motion, and Night-Sea / Daylight / Auto-in-Trip theme.
     val context = androidx.compose.ui.platform.LocalContext.current
     val ui = androidx.compose.runtime.remember { com.dudlatitat.nextchapter.ui.components.uiPrefs(context) }
     val look = androidx.compose.runtime.remember {
         com.dudlatitat.nextchapter.ui.components.Look(
             androidx.compose.runtime.mutableStateOf(ui.getBoolean("look.glass", true)),
             androidx.compose.runtime.mutableStateOf(ui.getBoolean("look.calm", false)),
+            androidx.compose.runtime.mutableStateOf(ui.getString("look.theme", "dark") ?: "dark"),
         )
     }
+    val useLight = look.theme.value == "light" || (look.theme.value == "trip" && state.tripModeOn())
     val systemCalm = androidx.compose.runtime.remember {
         android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
     }
+    val reduceMotion = look.calm.value || systemCalm
+    val snackbarHost = androidx.compose.runtime.remember { androidx.compose.material3.SnackbarHostState() }
+    val snackbarScope = androidx.compose.runtime.rememberCoroutineScope()
+    val feedback = androidx.compose.runtime.remember(snackbarHost, snackbarScope) {
+        com.dudlatitat.nextchapter.ui.components.AppFeedback(snackbarHost, snackbarScope)
+    }
     val appNav = androidx.compose.runtime.remember { com.dudlatitat.nextchapter.ui.components.AppNav(openSearch = { searching = true }, openSettings = { settings = true }) }
+    com.dudlatitat.nextchapter.ui.theme.NextChapterTheme(light = useLight) {
     androidx.compose.runtime.CompositionLocalProvider(
         com.dudlatitat.nextchapter.ui.components.LocalAppNav provides appNav,
         com.dudlatitat.nextchapter.ui.components.LocalLook provides look,
         com.dudlatitat.nextchapter.ui.components.LocalGlass provides look.glass.value,
         com.dudlatitat.nextchapter.ui.components.LocalFocusMode provides focusMode,
-        com.dudlatitat.nextchapter.ui.components.LocalReduceMotion provides (look.calm.value || systemCalm),
+        com.dudlatitat.nextchapter.ui.components.LocalReduceMotion provides reduceMotion,
+        com.dudlatitat.nextchapter.ui.components.LocalFeedback provides feedback,
     ) {
     com.dudlatitat.nextchapter.ui.components.ProvidePlanNav(planNav) {
     Box(Modifier.fillMaxSize()) {
         StarryBackdrop()
         Scaffold(
             containerColor = Color.Transparent,
+            snackbarHost = {
+                androidx.compose.material3.SnackbarHost(snackbarHost) { data ->
+                    androidx.compose.material3.Snackbar(
+                        snackbarData = data,
+                        containerColor = Night.sheet,
+                        contentColor = Night.ink,
+                        actionColor = Night.sun,
+                    )
+                }
+            },
             bottomBar = {
                 // Unfolded, the tabs live in a rail on the left instead (a bar 840dp wide is a long reach).
                 if (!wide && !focusMode.value) NavigationBar(containerColor = Night.tabBar) {
@@ -183,13 +203,13 @@ fun NextChapterApp(vm: MainViewModel, openStudy: Boolean = false, onStudyOpened:
                                 selectedIconColor = Night.sun, selectedTextColor = Night.sun, indicatorColor = Night.sun.copy(alpha = 0.16f),
                                 unselectedIconColor = Night.muted, unselectedTextColor = Night.muted,
                             ),
-                            modifier = Modifier.padding(vertical = 6.dp),
+                            modifier = Modifier.padding(vertical = 8.dp),
                         )
                     }
                     Spacer(Modifier.weight(1f))
                 }
             // While Search or Settings covers the tab, hide the tab from TalkBack and tests (it's still drawn underneath).
-            AnimatedContent(tab, Modifier.weight(1f).then(if (searching || settings) Modifier.clearAndSetSemantics { } else Modifier), transitionSpec = { com.dudlatitat.nextchapter.ui.components.Motion.fadeThrough() }, label = "tab") { t ->
+            AnimatedContent(tab, Modifier.weight(1f).then(if (searching || settings) Modifier.clearAndSetSemantics { } else Modifier), transitionSpec = { com.dudlatitat.nextchapter.ui.components.Motion.fadeThrough(reduceMotion) }, label = "tab") { t ->
                 tabStates.SaveableStateProvider("${t.name}-${resets[t] ?: 0}") {
                 when (t) {
                     Tab.TODAY -> TodayScreen(state, vm, onStudy = { startReview = true; returnToday = true; tab = Tab.LEARN }, onOpenMove = { tab = Tab.MOVE }, onSettings = { settings = true }, onRedo = { startRedo = true; returnToday = true; tab = Tab.LEARN }, onPhrasebook = { startTool = "phrasebook"; tab = Tab.LEARN }, onOpenLife = { tab = Tab.LIFE }, onAPlus = { startAPlus = true; returnToday = true; tab = Tab.LIFE }, onTool = { startTool = it; returnToday = true; tab = Tab.LEARN }, onLifePage = { startLife = it; tab = Tab.LIFE }, onOpenChinese = { tab = Tab.LEARN })
@@ -205,8 +225,8 @@ fun NextChapterApp(vm: MainViewModel, openStudy: Boolean = false, onStudyOpened:
         // middle of (a review, a deck) is still there when you come back.
         androidx.compose.animation.AnimatedVisibility(
             settings,
-            enter = androidx.compose.animation.slideInVertically(tween(320, easing = com.dudlatitat.nextchapter.ui.components.Motion.Emph)) { it / 8 } + androidx.compose.animation.fadeIn(tween(220)),
-            exit = androidx.compose.animation.slideOutVertically(tween(220, easing = com.dudlatitat.nextchapter.ui.components.Motion.EmphAcc)) { it / 8 } + androidx.compose.animation.fadeOut(tween(160)),
+            enter = androidx.compose.animation.slideInVertically(tween(220, easing = com.dudlatitat.nextchapter.ui.components.Motion.Emph)) { it / 10 } + androidx.compose.animation.fadeIn(tween(180)),
+            exit = androidx.compose.animation.slideOutVertically(tween(160, easing = com.dudlatitat.nextchapter.ui.components.Motion.EmphAcc)) { it / 10 } + androidx.compose.animation.fadeOut(tween(140)),
         ) {
             Box(
                 Modifier.fillMaxSize().clickable(
@@ -221,8 +241,8 @@ fun NextChapterApp(vm: MainViewModel, openStudy: Boolean = false, onStudyOpened:
         // Search opens over whatever tab you're on (that tab stays highlighted underneath).
         androidx.compose.animation.AnimatedVisibility(
             searching,
-            enter = androidx.compose.animation.fadeIn(tween(200)) + androidx.compose.animation.slideInVertically(tween(280, easing = com.dudlatitat.nextchapter.ui.components.Motion.Emph)) { it / 12 },
-            exit = androidx.compose.animation.fadeOut(tween(160)),
+            enter = androidx.compose.animation.fadeIn(tween(180)) + androidx.compose.animation.slideInVertically(tween(220, easing = com.dudlatitat.nextchapter.ui.components.Motion.Emph)) { it / 12 },
+            exit = androidx.compose.animation.fadeOut(tween(140)),
         ) {
             Box(Modifier.fillMaxSize().clickable(interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { }) {
                 StarryBackdrop()
@@ -232,11 +252,12 @@ fun NextChapterApp(vm: MainViewModel, openStudy: Boolean = false, onStudyOpened:
         // All three done: the once-a-day moment, on Today (where the rings are), never during her call.
         androidx.compose.animation.AnimatedVisibility(
             claim && tab == Tab.TODAY && !settings && !searching && !callTime,
-            enter = androidx.compose.animation.fadeIn(tween(500)),
-            exit = androidx.compose.animation.fadeOut(tween(400)) + androidx.compose.animation.scaleOut(tween(400), targetScale = 1.05f),
+            enter = androidx.compose.animation.fadeIn(tween(400)),
+            exit = androidx.compose.animation.fadeOut(tween(300)) + androidx.compose.animation.scaleOut(tween(300), targetScale = 1.04f),
         ) {
             com.dudlatitat.nextchapter.ui.components.DayClaim(state, androidx.compose.runtime.remember(state, day) { com.dudlatitat.nextchapter.data.Stats.streak(state, day) }) { vm.celebrate(day) }
         }
+    }
     }
     }
 }

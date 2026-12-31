@@ -29,6 +29,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -56,14 +58,14 @@ fun BodySheet(state: AppState, vm: MainViewModel) {
     var goalText by remember { mutableStateOf(state.goalWeight?.let { Body.lbs(it) } ?: "") }
     var targetText by remember { mutableStateOf(if (state.calorieTarget > 0) state.calorieTarget.toString() else "") }
 
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 22.dp).padding(bottom = 32.dp).animateContentSize()) {
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = com.dudlatitat.nextchapter.ui.theme.Space.x).padding(bottom = com.dudlatitat.nextchapter.ui.theme.Space.xxl).animateContentSize()) {
         Text("Body · 身体", style = MaterialTheme.typography.labelMedium, color = Night.muted)
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(com.dudlatitat.nextchapter.ui.theme.Space.m))
 
-        // Weight
+        // Weight (Health pillar = Night.mint)
         Row(verticalAlignment = Alignment.Bottom) {
             Text(latest?.let { "${Body.lbs(it.lb)} lb" } ?: "No weight yet", style = MaterialTheme.typography.headlineSmall, color = Night.ink)
-            state.goalWeight?.let { Text("  → ${Body.lbs(it)} lb", style = MaterialTheme.typography.titleMedium, color = Night.violet) }
+            state.goalWeight?.let { Text("  → ${Body.lbs(it)} lb", style = MaterialTheme.typography.titleMedium, color = Night.mint) }
         }
         Body.weekChange(state.weights)?.let { c ->
             Text(
@@ -78,7 +80,7 @@ fun BodySheet(state: AppState, vm: MainViewModel) {
         latest?.let { l -> state.goalWeight?.let { g -> if (l.lb > g) Text("${Body.lbs(l.lb - g)} lb to go", style = MaterialTheme.typography.bodySmall, color = Night.muted) } }
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            androidx.compose.material3.IconButton(onClick = { nudge(-0.2) }) { Text("−", color = Night.ink, style = MaterialTheme.typography.titleLarge) }
+            androidx.compose.material3.IconButton(onClick = { nudge(-0.2) }, modifier = Modifier.semantics { contentDescription = "Decrease weight" }) { Text("−", color = Night.ink, style = MaterialTheme.typography.titleLarge) }
             OutlinedTextField(
                 weight, { weight = it.filter { c -> c.isDigit() || c == '.' }.take(6) }, singleLine = true,
                 label = { Text(if (latest?.day == day) "Update today's weight" else "Today's weight (lb)") },
@@ -86,12 +88,12 @@ fun BodySheet(state: AppState, vm: MainViewModel) {
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { saveWeight() }),
                 modifier = Modifier.weight(1f),
             )
-            androidx.compose.material3.IconButton(onClick = { nudge(0.2) }) { Text("+", color = Night.ink, style = MaterialTheme.typography.titleLarge) }
+            androidx.compose.material3.IconButton(onClick = { nudge(0.2) }, modifier = Modifier.semantics { contentDescription = "Increase weight" }) { Text("+", color = Night.ink, style = MaterialTheme.typography.titleLarge) }
             Spacer(Modifier.width(4.dp))
             Button(
                 onClick = { saveWeight() },
                 enabled = weight.toDoubleOrNull()?.let { it in 50.0..700.0 } == true,
-                colors = ButtonDefaults.buttonColors(containerColor = Night.violet, contentColor = Night.ground2),
+                colors = ButtonDefaults.buttonColors(containerColor = Night.mint, contentColor = Night.ground2),
             ) { Text("Save") }
         }
 
@@ -142,21 +144,19 @@ fun BodySheet(state: AppState, vm: MainViewModel) {
             Spacer(Modifier.height(6.dp))
             Button(
                 onClick = { vm.setBodyGoals(goalText.toDoubleOrNull()?.takeIf { it in 50.0..700.0 }, targetText.toIntOrNull() ?: 0); goals = false },
-                colors = ButtonDefaults.buttonColors(containerColor = Night.violet, contentColor = Night.ground2),
+                colors = ButtonDefaults.buttonColors(containerColor = Night.mint, contentColor = Night.ground2),
             ) { Text("Save goals") }
         }
         val history = remember(state.weights, state.calorieAdds, day) { Body.history(state, day) }
         if (history.isNotEmpty()) {
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(com.dudlatitat.nextchapter.ui.theme.Space.l))
             Text("Every day · 每天", style = MaterialTheme.typography.labelMedium, color = Night.muted)
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(com.dudlatitat.nextchapter.ui.theme.Space.s))
             BodyGraph(state, day)
-            // The same days as a list, for exact numbers.
             var list by remember { mutableStateOf(false) }
             TextButton(onClick = { list = !list }) { Text(if (list) "Hide each day" else "Each day ›", color = Night.muted) }
             if (list) history.forEach { h -> HistoryRow(h, state.calorieTarget, day) }
         }
-        Text("Kept on this phone only.", style = MaterialTheme.typography.labelSmall, color = Night.muted, modifier = Modifier.padding(top = 8.dp))
     }
 }
 
@@ -232,10 +232,17 @@ private fun BodyGraph(state: AppState, today: Long) {
         style = MaterialTheme.typography.bodySmall, color = if (sel != null) Night.ink else Night.muted,
         modifier = Modifier.padding(vertical = 6.dp),
     )
+    val graphSummary = buildString {
+        append("$days-day body chart.")
+        if (lo0 != null && hi0 != null) append(" Weight range ${Body.lbs(lo0)} to ${Body.lbs(hi0)} pounds.")
+        if (target > 0) append(" Calorie target ${Body.cal(target)}.")
+    }
     androidx.compose.foundation.Canvas(
-        Modifier.fillMaxWidth().height(180.dp).pointerInput(days) {
-            detectTapGestures { o -> picked = (o.x / (size.width / series.size.toFloat())).toInt().coerceIn(0, series.size - 1) }
-        },
+        Modifier.fillMaxWidth().height(180.dp)
+            .semantics { contentDescription = graphSummary }
+            .pointerInput(days) {
+                detectTapGestures { o -> picked = (o.x / (size.width / series.size.toFloat())).toInt().coerceIn(0, series.size - 1) }
+            },
     ) {
         val slot = size.width / series.size
         val barW = (slot * 0.62f).coerceAtLeast(1.5f)

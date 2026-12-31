@@ -117,39 +117,35 @@ fun TodayScreen(
         Header(state, vm, minute, onSettings, onOpenMove, onTrip = onStudy, onSearch = com.dudlatitat.nextchapter.ui.components.LocalAppNav.current.openSearch)
         if (state.tripModeOn()) TripModeCard(state, vm, onPhrasebook)
         if (!calm) ExamDayCard(state, vm, onWarmUp = onAPlus)
-        // At work: a quiet break, no sound needed.
-        if (!calm && com.dudlatitat.nextchapter.data.QuietBreak.workMode(state, today(), nowMin)) com.dudlatitat.nextchapter.data.QuietBreak.line(state)?.let { line ->
-            GlassCard(onClick = { onTool("quiet") }) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    com.dudlatitat.nextchapter.ui.components.IconBadge("静", Night.violet, 40.dp)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Quiet break 🤫", style = MaterialTheme.typography.titleSmall, color = Night.ink)
-                        Text(line, style = MaterialTheme.typography.bodySmall, color = Night.muted)
-                    }
-                    Text("›", style = MaterialTheme.typography.titleLarge, color = Night.muted)
-                }
-            }
-        }
-        // Just after her call: a word you heard is freshest now. One tap to look it up and save it.
-        if (com.dudlatitat.nextchapter.data.NowPlan.afterCall(nowMin)) {
-            val openSearch = com.dudlatitat.nextchapter.ui.components.LocalAppNav.current.openSearch
-            GlassCard(onClick = openSearch) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    com.dudlatitat.nextchapter.ui.components.IconBadge("词", Night.rose, 40.dp)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Heard a word on the call?", style = MaterialTheme.typography.titleSmall, color = Night.ink)
-                        Text("Type it in pinyin or English; save it with one tap", style = MaterialTheme.typography.bodySmall, color = Night.muted)
-                    }
-                    Text("›", style = MaterialTheme.typography.titleLarge, color = Night.muted)
-                }
-            }
-        }
+        // At work or right after her call: fold into a compact single-row banner below NowHero (keeps Header + NowHero + TodayThree above the fold).
         NowHero(
             kind, state, vm, startJob, onPray = { prayerOpen = true },
             onReview = { if (Srs.queue(state).isEmpty()) onRedo() else onStudy() }, onDrive = { onTool("drive") }, onAPlus = onAPlus,
         )
+        if (!calm && com.dudlatitat.nextchapter.data.NowPlan.afterCall(nowMin)) {
+            val openSearch = com.dudlatitat.nextchapter.ui.components.LocalAppNav.current.openSearch
+            com.dudlatitat.nextchapter.ui.components.ListGroup {
+                com.dudlatitat.nextchapter.ui.components.ListRow(
+                    "Heard a word on the call?",
+                    subtitle = "Look it up and save in one tap",
+                    divider = false,
+                    leading = { com.dudlatitat.nextchapter.ui.components.IconBadge(com.dudlatitat.nextchapter.ui.components.Glyph.HEARD_WORD) },
+                    onClick = openSearch,
+                )
+            }
+        } else if (!calm && com.dudlatitat.nextchapter.data.QuietBreak.workMode(state, today(), nowMin)) {
+            com.dudlatitat.nextchapter.data.QuietBreak.line(state)?.let { line ->
+                com.dudlatitat.nextchapter.ui.components.ListGroup {
+                    com.dudlatitat.nextchapter.ui.components.ListRow(
+                        "Quiet break",
+                        subtitle = line,
+                        divider = false,
+                        leading = { com.dudlatitat.nextchapter.ui.components.IconBadge(com.dudlatitat.nextchapter.ui.components.Glyph.QUIET_BREAK) },
+                        onClick = { onTool("quiet") },
+                    )
+                }
+            }
+        }
         if (!calm) TodayThree(
             state, calm = calm, quiet = quiet,
             onItem = { item ->
@@ -183,11 +179,16 @@ fun TodayScreen(
         // Tonight's sentence (starred in 造句 Build), 6–7 pm: right before her call, never during it.
         if (!calm && com.dudlatitat.nextchapter.data.TonightLine.showing(state.tonight, today(), nowMin)) state.tonight?.let { t ->
             GlassCard(highlight = true, onClick = { vm.speaker.say(t.hanzi) }) {
-                Text("Say this to ${state.herName.trim().ifEmpty { "her" }} tonight 💛", style = MaterialTheme.typography.labelMedium, color = Night.rose)
-                Spacer(Modifier.height(6.dp))
-                HanziText(t.hanzi + "  🔊", 24f, align = null)
-                PinyinText(t.pinyin, style = MaterialTheme.typography.bodyMedium)
-                Text(t.english, style = MaterialTheme.typography.bodySmall, color = Night.muted)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Say this to ${state.herName.trim().ifEmpty { "her" }} tonight", style = MaterialTheme.typography.labelMedium, color = Night.rose)
+                        Spacer(Modifier.height(com.dudlatitat.nextchapter.ui.theme.Space.s))
+                        HanziText(t.hanzi, 24f, align = null)
+                        PinyinText(t.pinyin, style = MaterialTheme.typography.bodyMedium)
+                        Text(t.english, style = MaterialTheme.typography.bodySmall, color = Night.muted)
+                    }
+                    Icon(Icons.Rounded.PlayArrow, "Listen", tint = Night.sun)
+                }
             }
         }
         val sundayAfternoon = java.time.LocalDate.now().dayOfWeek == java.time.DayOfWeek.SUNDAY && part != Life.Part.MORNING && !calm
@@ -200,11 +201,11 @@ fun TodayScreen(
         if (!calm && occasions.isNotEmpty()) com.dudlatitat.nextchapter.ui.components.ListGroup {
             occasions.take(2).forEachIndexed { i, u ->
                 com.dudlatitat.nextchapter.ui.components.ListRow(
-                    u.occasion.name + if (u.daysAway == 0L) " · today 🎉" else " in ${u.daysAway} ${if (u.daysAway == 1L) "day" else "days"}",
+                    u.occasion.name + if (u.daysAway == 0L) " · today" else " in ${u.daysAway} ${if (u.daysAway == 1L) "day" else "days"}",
                     subtitle = "${u.occasion.greeting} · ${u.occasion.pinyin} · ${u.occasion.english}",
                     divider = i < minOf(occasions.size, 2) - 1,
                     leading = { com.dudlatitat.nextchapter.ui.components.IconBadge(u.occasion.zh.take(1), Night.rose) },
-                    trailing = { Text("🔊", style = MaterialTheme.typography.titleMedium) },
+                    trailing = { Icon(Icons.Rounded.PlayArrow, "Listen", tint = Night.sun) },
                     onClick = { vm.speaker.say(u.occasion.greeting) },
                 )
             }
@@ -287,27 +288,25 @@ fun TodayScreen(
 private fun Header(state: AppState, vm: MainViewModel, @Suppress("UNUSED_PARAMETER") minute: Long, onSettings: () -> Unit, onOpenMove: () -> Unit, onTrip: () -> Unit, onSearch: () -> Unit) {
     val now = ZonedDateTime.now()
     val her = Life.herTime(now)
-    val hour = now.hour
-    val helloZh = when { hour < 5 -> "夜深了"; hour < 12 -> "早上好"; hour < 18 -> "下午好"; else -> "晚上好" }
-    val hello = when { hour < 5 -> "Up late"; hour < 12 -> "Good morning"; hour < 18 -> "Good afternoon"; else -> "Good evening" }
     val herMin = her.hour * 60 + her.minute
     val sky = com.dudlatitat.nextchapter.data.HerSky
-    val tint by androidx.compose.animation.animateColorAsState(Color(sky.color(herMin)), androidx.compose.animation.core.tween(1500), label = "herSky")
+    val rawTint = if (Night.isLight) Night.groundTop else Color(sky.color(herMin))
+    val tint by androidx.compose.animation.animateColorAsState(rawTint, androidx.compose.animation.core.tween(1200), label = "herSky")
     val phase = sky.phase(herMin)
     val trip = daysUntil(state.nextTripDate())
-    val move = daysUntil(state.moveDate)
-    val shape = RoundedCornerShape(28.dp)
+    val shape = RoundedCornerShape(com.dudlatitat.nextchapter.ui.theme.Radius.xl)
     val nowMin = now.hour * 60 + now.minute
-    // Her sky: the card is the colour of the sky where she is right now, fading into the night.
+    val headerLabel = state.myName.trim().let { if (it.isNotEmpty()) "Today · $it" else "Today · 今天" }
+    // Her sky: tinted gently by the sky in Chengdu right now (or crisp sunlit sky in Daylight mode).
     Column(
         Modifier.fillMaxWidth().clip(shape)
-            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(tint, tint.copy(alpha = 0.5f), Night.ground1.copy(alpha = 0.0f))))
-            .padding(horizontal = 20.dp, vertical = 14.dp),
+            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(tint, tint.copy(alpha = 0.45f), Night.ground1.copy(alpha = 0.0f))))
+            .padding(horizontal = com.dudlatitat.nextchapter.ui.theme.Space.x, vertical = com.dudlatitat.nextchapter.ui.theme.Space.l),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("$helloZh · $hello, Rudy", style = MaterialTheme.typography.titleSmall, color = Night.sun, modifier = Modifier.weight(1f), maxLines = 1)
-            IconButton(onClick = onSearch) { Icon(Icons.Rounded.Search, "Search", tint = Night.ink.copy(alpha = 0.8f)) }
-            IconButton(onClick = onSettings) { Icon(Icons.Rounded.Settings, "Settings", tint = Night.ink.copy(alpha = 0.8f)) }
+            Text(headerLabel, style = MaterialTheme.typography.titleSmall, color = Night.sun, modifier = Modifier.weight(1f), maxLines = 1)
+            IconButton(onClick = onSearch) { Icon(Icons.Rounded.Search, "Search", tint = Night.ink.copy(alpha = 0.85f)) }
+            IconButton(onClick = onSettings) { Icon(Icons.Rounded.Settings, "Settings", tint = Night.ink.copy(alpha = 0.85f)) }
         }
         // Your clock is the big one; hers sits right under it.
         Text(now.format(clock), style = MaterialTheme.typography.displaySmall, color = Night.ink)
@@ -339,23 +338,6 @@ private fun Header(state: AppState, vm: MainViewModel, @Suppress("UNUSED_PARAMET
                     com.dudlatitat.nextchapter.ui.components.ChipSlot { Pill("I'm home 🏠", Night.sun, onClick = { vm.arrivedHomeNow() }) }
                 }
             }
-        }
-    }
-}
-
-/** Phrase of the day as one slim row, tap ▶ to hear it. */
-@Composable
-private fun PhraseRow(card: com.dudlatitat.nextchapter.data.Card, vm: MainViewModel) {
-    Column {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Phrase of the day", style = MaterialTheme.typography.labelSmall, color = Night.muted)
-                // Pinyin under the characters, so long phrases don't squeeze it into a column.
-                HanziText(card.hanzi, 22f, align = null)
-                PinyinText(card.pinyin, style = MaterialTheme.typography.bodyMedium)
-                Text(card.english, style = MaterialTheme.typography.bodySmall, color = Night.muted)
-            }
-            IconButton(onClick = { vm.speaker.say(card.hanzi) }) { Icon(Icons.Rounded.PlayArrow, "Listen", tint = Night.ink) }
         }
     }
 }

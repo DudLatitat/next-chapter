@@ -39,12 +39,26 @@ android {
     }
 
     buildTypes {
-        debug { signingConfigs.findByName("shared")?.let { signingConfig = it } }
+        debug {
+            signingConfigs.findByName("shared")?.let { signingConfig = it }
+            buildConfigField("Boolean", "IS_BETA", "false")
+            buildConfigField("Int", "DESKTOP_PORT", "8090")
+        }
         release {
             signingConfigs.findByName("shared")?.let { signingConfig = it }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            buildConfigField("Boolean", "IS_BETA", "false")
+            buildConfigField("Int", "DESKTOP_PORT", "8090")
+        }
+        create("beta") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".beta"
+            versionNameSuffix = "-beta"
+            matchingFallbacks += listOf("release")
+            buildConfigField("Boolean", "IS_BETA", "true")
+            buildConfigField("Int", "DESKTOP_PORT", "8091")
         }
     }
 
@@ -52,7 +66,10 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
     lint {
         disable += setOf("GradleDependency", "AndroidGradlePluginVersion", "NewerVersionAvailable", "MissingTranslation")
         abortOnError = false

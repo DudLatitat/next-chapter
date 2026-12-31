@@ -59,7 +59,7 @@ fun Collapsible(
     val turn by animateFloatAsState(if (open) 90f else 0f, label = "arrow")
     GlassCard(modifier, highlight = highlight) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 40.dp).clickable {
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).pressClick {
                 open = !open
                 prefs.edit().putBoolean(key, open).apply()
             },
@@ -71,12 +71,12 @@ fun Collapsible(
                     Text(summary, style = MaterialTheme.typography.bodySmall, color = Night.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(com.dudlatitat.nextchapter.ui.theme.Space.s))
             androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.KeyboardArrowDown, if (open) "Close" else "Open", tint = Night.muted, modifier = Modifier.rotate(turn - 90f))
         }
         AnimatedVisibility(open, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
             Column {
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(com.dudlatitat.nextchapter.ui.theme.Space.m))
                 content()
             }
         }

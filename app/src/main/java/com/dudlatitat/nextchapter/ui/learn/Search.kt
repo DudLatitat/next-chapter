@@ -151,9 +151,9 @@ fun SearchScreen(state: AppState, vm: MainViewModel, onBack: () -> Unit, onDeck:
             }
             return@LazyColumn
         }
-        // Typing: a quiet "Searching…" instead of a blank flash.
+        // Typing: consistent geometry-matched skeleton instead of blank flash or plain text.
         if (r == null || doneFor != q) {
-            item(key = "busy") { Text("Searching…", style = com.dudlatitat.nextchapter.ui.theme.MonoStyle, color = Night.muted, modifier = Modifier.padding(16.dp)) }
+            item(key = "busy") { com.dudlatitat.nextchapter.ui.components.RowSkeletonList(count = 3) }
             return@LazyColumn
         }
         val mine = r.phrases.filter { it.hanzi in byHanzi }

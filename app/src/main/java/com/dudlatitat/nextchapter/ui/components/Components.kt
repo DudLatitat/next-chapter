@@ -4,7 +4,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,13 +30,15 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dudlatitat.nextchapter.ui.theme.Night
+import com.dudlatitat.nextchapter.ui.theme.Radius
+import com.dudlatitat.nextchapter.ui.theme.Space
 
-/** A rounded glassy card, the building block of every screen. */
+/** A rounded frosted card (20dp corners, 16dp padding), the standard container across every screen. */
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
@@ -45,7 +46,7 @@ fun GlassCard(
     highlight: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(24.dp)
+    val shape = RoundedCornerShape(Radius.lg)
     val press = rememberPress()
     Column(
         modifier
@@ -53,7 +54,7 @@ fun GlassCard(
             .then(if (onClick != null) Modifier.pressScale(press) else Modifier)
             .frost(shape, strong = highlight)
             .then(if (onClick != null) Modifier.pressClickable(press, onClick = onClick) else Modifier)
-            .padding(18.dp),
+            .padding(Space.l),
         content = content,
     )
 }
@@ -63,10 +64,10 @@ fun GlassCard(
 fun SectionLabel(text: String, modifier: Modifier = Modifier) {
     Text(
         text.uppercase(),
-        modifier = modifier.padding(start = 4.dp, top = 8.dp, bottom = 2.dp),
-        style = MaterialTheme.typography.labelMedium,
+        modifier = modifier.padding(start = Space.xs, top = Space.s, bottom = Space.xs),
+        style = MaterialTheme.typography.labelSmall,
         color = Night.muted,
-        letterSpacing = 1.4.sp,
+        letterSpacing = 1.2.sp,
     )
 }
 
@@ -79,48 +80,59 @@ fun Stat(value: String, label: String, color: Color = Night.ink, modifier: Modif
     }
 }
 
-/** A ring that fills to [progress] (0–1), animated, with something in the middle. */
+/** A ring that fills to [progress] (0–1), animated (instant under Calm Motion). */
 @Composable
 fun ProgressRing(
     progress: Float,
     size: Dp,
     color: Color,
-    stroke: Dp = 10.dp,
+    stroke: Dp = 8.dp,
     modifier: Modifier = Modifier,
     center: @Composable () -> Unit = {},
 ) {
-    val p by animateFloatAsState(progress.coerceIn(0f, 1f), tween(900), label = "ring")
+    val calm = LocalReduceMotion.current
+    val target = progress.coerceIn(0f, 1f)
+    val p by animateFloatAsState(target, tween(if (calm) 0 else 600), label = "ring")
+    val track = if (Night.isLight) Night.outline.copy(alpha = 0.45f) else Color.White.copy(alpha = 0.08f)
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(size)) {
             val s = stroke.toPx()
             val arc = Size(this.size.width - s, this.size.height - s)
             val tl = Offset(s / 2, s / 2)
-            drawArc(Color.White.copy(alpha = 0.08f), 0f, 360f, false, tl, arc, style = Stroke(s))
+            drawArc(track, 0f, 360f, false, tl, arc, style = Stroke(s))
             drawArc(color, -90f, 360f * p, false, tl, arc, style = Stroke(s, cap = StrokeCap.Round))
         }
         center()
     }
 }
 
-/** A thin rounded progress bar. */
+/** A thin rounded progress bar (4dp corners). */
 @Composable
 fun Bar(progress: Float, color: Color, modifier: Modifier = Modifier) {
-    val p by animateFloatAsState(progress.coerceIn(0f, 1f), tween(700), label = "bar")
-    Box(modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(Color.White.copy(alpha = 0.08f))) {
-        Box(Modifier.fillMaxWidth(p).height(8.dp).clip(RoundedCornerShape(4.dp)).background(color))
+    val calm = LocalReduceMotion.current
+    val p by animateFloatAsState(progress.coerceIn(0f, 1f), tween(if (calm) 0 else 500), label = "bar")
+    val track = if (Night.isLight) Night.outline.copy(alpha = 0.45f) else Color.White.copy(alpha = 0.08f)
+    Box(modifier.fillMaxWidth().height(Space.s).clip(RoundedCornerShape(Radius.xs)).background(track)) {
+        Box(Modifier.fillMaxWidth(p).height(Space.s).clip(RoundedCornerShape(Radius.xs)).background(color))
     }
 }
 
 /**
- * A pill-shaped chip for status. Give it [onClick] and it becomes a button with a full 48dp
- * touch target (the pill itself stays small).
+ * A pill-shaped chip for actionable exceptions or quick filters.
+ * When clickable, guarantees a full 48dp touch target.
  */
 @Composable
 fun Pill(text: String, color: Color, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
     val tap = if (onClick != null) Modifier.minimumInteractiveComponentSize().clip(RoundedCornerShape(50)).clickable(onClick = onClick) else Modifier
+    val alpha = when {
+        Night.isLight && onClick != null -> 0.16f
+        Night.isLight -> 0.12f
+        onClick != null -> 0.24f
+        else -> 0.18f
+    }
     Text(
         text,
-        modifier = modifier.then(tap).clip(RoundedCornerShape(50)).background(color.copy(alpha = if (onClick != null) 0.24f else 0.18f)).padding(horizontal = 10.dp, vertical = 4.dp),
+        modifier = modifier.then(tap).clip(RoundedCornerShape(50)).background(color.copy(alpha = alpha)).padding(horizontal = Space.m, vertical = Space.xs),
         color = color,
         style = MaterialTheme.typography.labelMedium,
     )
@@ -128,27 +140,18 @@ fun Pill(text: String, color: Color, modifier: Modifier = Modifier, onClick: (()
 
 /** The side margin of a screen: 16dp on the cover screen, 24dp on the wide inner screen. */
 @Composable
-fun screenGutter(): Dp = if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600) 24.dp else 16.dp
+fun screenGutter(): Dp = if (LocalConfiguration.current.screenWidthDp >= 600) Space.xl else Space.l
 
 /** The Fold's wide inner screen (or any tablet-width window). */
 @Composable
-fun isWide(): Boolean = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
+fun isWide(): Boolean = LocalConfiguration.current.screenWidthDp >= 600
 
 /** Two columns side by side on the wide screen, each a stack of cards 12dp apart. */
 @Composable
 fun TwoPanes(left: @Composable () -> Unit, right: @Composable () -> Unit, leftWeight: Float = 1f) {
-    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Top) {
-        Column(Modifier.weight(leftWeight), verticalArrangement = Arrangement.spacedBy(12.dp)) { left() }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) { right() }
-    }
-}
-
-/** Title line at the top of a tab. */
-@Composable
-fun ScreenTitle(title: String, subtitle: String? = null) {
-    Column(Modifier.padding(start = 4.dp, top = 12.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(title, style = MaterialTheme.typography.headlineLarge, color = Night.ink)
-        if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = Night.muted, fontWeight = FontWeight.SemiBold)
+    Row(horizontalArrangement = Arrangement.spacedBy(Space.l), verticalAlignment = Alignment.Top) {
+        Column(Modifier.weight(leftWeight), verticalArrangement = Arrangement.spacedBy(Space.card)) { left() }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.card)) { right() }
     }
 }
 

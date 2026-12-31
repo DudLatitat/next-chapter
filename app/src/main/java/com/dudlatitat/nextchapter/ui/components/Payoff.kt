@@ -92,8 +92,8 @@ fun CountUp(value: Int, style: androidx.compose.ui.text.TextStyle, color: Color,
 fun PayoffPanel(before: AppState, after: AppState, modifier: Modifier = Modifier) {
     val result = remember(before, after) { Payoff.of(before, after) }
     val go = LocalPlanNav.current
-    val haptic = LocalHapticFeedback.current
-    LaunchedEffect(result.closedAny) { if (result.closedAny) { kotlinx.coroutines.delay(1100); haptic.performHapticFeedback(HapticFeedbackType.LongPress) } }
+    val haptic = rememberHaptic()
+    LaunchedEffect(result.closedAny) { if (result.closedAny) { kotlinx.coroutines.delay(1100); haptic(HapticKind.Celebrate) } }
     GlassCard(modifier) {
         Text(
             when { result.allDone -> "今天完成了 · All three done ✓"; result.closedAny -> "A ring closed ✓"; else -> "Today's three" },
@@ -231,7 +231,7 @@ private fun Lanterns(modifier: Modifier) {
             val a = (if (p < 0.15f) p / 0.15f else if (p > 0.85f) (1f - p) / 0.15f else 1f) * 0.85f
             drawCircle(Brush.radialGradient(listOf(Night.sun.copy(alpha = 0.35f * a), Color.Transparent), center = Offset(cx, cy), radius = r * 3f), radius = r * 3f, center = Offset(cx, cy))
             drawRoundRect(
-                Color(0xFFFF8A5B).copy(alpha = a), topLeft = Offset(cx - r * 0.8f, cy - r),
+                Night.lantern.copy(alpha = a), topLeft = Offset(cx - r * 0.8f, cy - r),
                 size = androidx.compose.ui.geometry.Size(r * 1.6f, r * 2f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(r * 0.7f),
             )
         }

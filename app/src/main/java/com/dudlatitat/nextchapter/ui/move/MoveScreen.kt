@@ -66,7 +66,6 @@ import com.dudlatitat.nextchapter.ui.components.Bar
 import com.dudlatitat.nextchapter.ui.components.GlassCard
 import com.dudlatitat.nextchapter.ui.components.pressClick
 import com.dudlatitat.nextchapter.ui.components.ProgressRing
-import com.dudlatitat.nextchapter.ui.components.ScreenTitle
 import com.dudlatitat.nextchapter.ui.components.SectionLabel
 import com.dudlatitat.nextchapter.ui.theme.Night
 import java.time.Instant
@@ -99,30 +98,33 @@ private fun MoveHome(state: AppState, vm: MainViewModel, pageState: androidx.com
     var addingTask by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<MoveTask?>(null) }
 
-    val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
+    val wide = com.dudlatitat.nextchapter.ui.components.isWide()
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = com.dudlatitat.nextchapter.ui.components.screenGutter(), vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(horizontal = com.dudlatitat.nextchapter.ui.components.screenGutter(), vertical = com.dudlatitat.nextchapter.ui.theme.Space.m),
+        verticalArrangement = Arrangement.spacedBy(com.dudlatitat.nextchapter.ui.theme.Space.card),
     ) {
         // The countdown: the next trip big, and a line from today through the trip to the move.
         item {
             val facts = remember(state) { com.dudlatitat.nextchapter.data.Status.move(state) }
             com.dudlatitat.nextchapter.ui.components.TabHeader("Move", "搬家", facts.map { f -> com.dudlatitat.nextchapter.ui.components.Fact(f, onClick = if (f.endsWith("runway")) ({ page = "money" }) else null) })
         }
-        item { Countdown(state, onTrip = { picking = DateField.TRIP }, onMove = { picking = DateField.MOVE }) }
+        item { com.dudlatitat.nextchapter.ui.components.Centered { Countdown(state, onTrip = { picking = DateField.TRIP }, onMove = { picking = DateField.MOVE }) } }
 
-        // Flights, money, packing: three small doors.
+        // Flights, money, packing: three small doors (capped on unfolded inner screen).
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                MoveTool("机", "Flights", "机票", Night.rose, Modifier.weight(1f)) { page = "flights" }
-                MoveTool("钱", "Money", "人民币", Night.jade, Modifier.weight(1f)) { page = "money" }
-                MoveTool("包", "Packing", state.packing.count { it.done }.let { d -> if (d == 0) "${state.packing.size} to pack" else "$d/${state.packing.size}" }, Night.sun, Modifier.weight(1f)) { page = "packing" }
+            com.dudlatitat.nextchapter.ui.components.Centered {
+                Row(horizontalArrangement = Arrangement.spacedBy(com.dudlatitat.nextchapter.ui.theme.Space.m)) {
+                    MoveTool("机", "Flights", "机票", Night.rose, Modifier.weight(1f)) { page = "flights" }
+                    MoveTool("钱", "Money", "人民币", Night.jade, Modifier.weight(1f)) { page = "money" }
+                    MoveTool("包", "Packing", state.packing.count { it.done }.let { d -> if (d == 0) "${state.packing.size} to pack" else "$d/${state.packing.size}" }, Night.sun, Modifier.weight(1f)) { page = "packing" }
+                }
             }
         }
 
         // Savings, with what they mean there (the lanterns) in the same card.
         item {
+            com.dudlatitat.nextchapter.ui.components.Centered {
             GlassCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     ProgressRing(state.savingsProgress(), 52.dp, Night.jade, stroke = 6.dp) {
@@ -136,17 +138,18 @@ private fun MoveHome(state: AppState, vm: MainViewModel, pageState: androidx.com
                             style = MaterialTheme.typography.titleMedium, color = Night.ink, maxLines = 1,
                         )
                         if (state.savingsGoal > 0) perMonth(state)?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = Night.jade) }
-                        else Text("Tap ✏️ to set a goal", style = MaterialTheme.typography.labelSmall, color = Night.muted)
+                        else Text("Set a savings goal", style = MaterialTheme.typography.labelSmall, color = Night.muted)
                     }
-                    IconButton(onClick = { editingMoney = true }) { Icon(Icons.Rounded.Edit, "Edit", tint = Night.muted) }
+                    IconButton(onClick = { editingMoney = true }) { Icon(Icons.Rounded.Edit, "Edit savings goal", tint = Night.muted) }
                 }
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     listOf(50, 100, 500).forEach { n -> com.dudlatitat.nextchapter.ui.components.Pill("+$$n", Night.jade, onClick = { vm.updatePlan { it.copy(saved = it.saved + n) } }) }
                 }
-                if (state.flightTarget > 0) Text("✈ Book LAX ⇄ CTU at ${money(state.flightTarget)} or less", style = MaterialTheme.typography.labelMedium, color = Night.rose, modifier = Modifier.padding(top = 6.dp))
+                if (state.flightTarget > 0) Text("✈ Book LAX ⇄ CTU at ${money(state.flightTarget)} or less", style = MaterialTheme.typography.labelMedium, color = Night.rose, modifier = Modifier.padding(top = 8.dp))
                 androidx.compose.material3.HorizontalDivider(Modifier.padding(vertical = 12.dp), color = Night.outline.copy(alpha = 0.5f))
                 Runway(state, onOpen = { page = "money" }, onStarter = { vm.updatePlan { it.copy(budget = com.dudlatitat.nextchapter.data.Seed.withStarterBudget(it.budget)) } })
+            }
             }
         }
 
@@ -216,20 +219,6 @@ private fun perMonth(state: AppState): String? {
     val days = daysUntil(state.moveDate) ?: return null
     val each = Money.savePerMonth(state.savingsGoal, state.saved, days) ?: return null
     return "Save ${money(each)}/month to make it"
-}
-
-@Composable
-private fun DateCard(label: String, iso: String?, color: androidx.compose.ui.graphics.Color, modifier: Modifier, onClick: () -> Unit) {
-    GlassCard(modifier, onClick = onClick) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(label, style = MaterialTheme.typography.labelMedium, color = Night.muted, modifier = Modifier.weight(1f))
-            Icon(Icons.Rounded.DateRange, null, tint = Night.muted)
-        }
-        Spacer(Modifier.height(6.dp))
-        val days = daysUntil(iso)
-        Text(if (days == null) "Tap to set" else friendlySpan(days), style = MaterialTheme.typography.headlineSmall, color = color)
-        prettyDate(iso)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Night.muted) }
-    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

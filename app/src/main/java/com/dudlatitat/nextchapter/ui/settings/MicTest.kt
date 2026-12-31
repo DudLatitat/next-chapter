@@ -133,7 +133,7 @@ fun MicTestScreen(vm: MainViewModel, onBack: () -> Unit) {
 
         GlassCard {
             Text("2 · Hear what the app hears", style = MaterialTheme.typography.titleSmall, color = Night.ink)
-            Text("Say a phrase like 你好，我叫Rudy. It plays back right after, so you can hear if it's muffled, quiet or noisy.", style = MaterialTheme.typography.bodySmall, color = Night.muted)
+            Text("Say a phrase like 你好，很高兴认识你. It plays back right after, so you can hear if it's muffled, quiet or noisy.", style = MaterialTheme.typography.bodySmall, color = Night.muted)
             voice?.let { val (t, c) = voiceVerdict(it); Text("Voice ${it.toInt()} dB · $t", style = MaterialTheme.typography.bodyMedium, color = c) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = recordVoice, enabled = busy == null) { Text(when (busy) { "voice" -> "Recording…"; "play" -> "Playing…"; else -> "Record & play back" }, color = Night.sun) }

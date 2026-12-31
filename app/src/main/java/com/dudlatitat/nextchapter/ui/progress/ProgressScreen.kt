@@ -34,7 +34,6 @@ import com.dudlatitat.nextchapter.data.today
 import com.dudlatitat.nextchapter.ui.components.Bar
 import com.dudlatitat.nextchapter.ui.components.GlassCard
 import com.dudlatitat.nextchapter.ui.components.ProgressRing
-import com.dudlatitat.nextchapter.ui.components.ScreenTitle
 import com.dudlatitat.nextchapter.ui.components.SectionLabel
 import com.dudlatitat.nextchapter.ui.components.Stat
 import com.dudlatitat.nextchapter.ui.theme.Night

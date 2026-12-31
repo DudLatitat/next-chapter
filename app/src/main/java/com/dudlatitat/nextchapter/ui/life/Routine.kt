@@ -127,18 +127,19 @@ fun RoutineSummary(state: AppState, onOpen: () -> Unit) {
 /** The full routine: the week, the rules, the daily anchors and each evening's job (tap to edit). */
 @Composable
 fun RoutineScreen(state: AppState, vm: MainViewModel, onBack: () -> Unit) {
+    var editingDow by remember { mutableStateOf<Int?>(null) }
+    editingDow?.let { dow ->
+        EditDayScreen(state, dow, vm, onClose = { editingDow = null })
+        return
+    }
     BackHandler(onBack = onBack)
-    var editing by remember { mutableStateOf<RoutineDay?>(null) }
     val streak = Routine.week(state.routineChecks, LocalDate.now()).count { Routine.isWin(it) }
-    val wins = Routine.week(state.routineChecks, LocalDate.now()).count { Routine.isWin(it) }
+    val wins = streak
     val trial = Routine.inTrial(state.routineChecks, today())
     val sunday = LocalDate.now().dayOfWeek == DayOfWeek.SUNDAY
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = Night.ink) }
-            Text("Weekly routine · 每周", style = MaterialTheme.typography.headlineSmall, color = Night.ink)
-        }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = com.dudlatitat.nextchapter.ui.components.screenGutter(), vertical = com.dudlatitat.nextchapter.ui.theme.Space.m), verticalArrangement = Arrangement.spacedBy(com.dudlatitat.nextchapter.ui.theme.Space.card)) {
+        com.dudlatitat.nextchapter.ui.components.SubHeader("Weekly routine", onBack = onBack, zh = "每周", handleBack = false)
         GlassCard(highlight = true) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("This week", style = MaterialTheme.typography.labelMedium, color = Night.muted, modifier = Modifier.weight(1f))
@@ -171,7 +172,7 @@ fun RoutineScreen(state: AppState, vm: MainViewModel, onBack: () -> Unit) {
         )
         val todayDow = LocalDate.now().dayOfWeek.value
         state.routine.forEach { d ->
-            GlassCard(onClick = { editing = d }, highlight = d.dow == todayDow) {
+            GlassCard(onClick = { editingDow = d.dow }, highlight = d.dow == todayDow) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         DayOfWeek.of(d.dow).getDisplayName(TextStyle.SHORT, Locale.US) + (if (d.dow == todayDow) " · today" else ""),
@@ -180,7 +181,7 @@ fun RoutineScreen(state: AppState, vm: MainViewModel, onBack: () -> Unit) {
                     Text(clockLabel(d.minutes), style = MaterialTheme.typography.labelMedium, color = Night.muted)
                 }
                 Text(Routine.text(d.task, state.herName), style = MaterialTheme.typography.titleMedium, color = Night.ink)
-                Text("Bad day: ${Routine.text(d.minimum, state.herName)}", style = MaterialTheme.typography.bodySmall, color = Night.muted)
+                Text("Low-energy: ${Routine.text(d.minimum, state.herName)}", style = MaterialTheme.typography.bodySmall, color = Night.muted)
             }
         }
 
@@ -196,27 +197,24 @@ fun RoutineScreen(state: AppState, vm: MainViewModel, onBack: () -> Unit) {
             }
             Text("Wake, home and wind-down times are in Settings.", style = MaterialTheme.typography.labelSmall, color = Night.muted, modifier = Modifier.padding(top = 6.dp))
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(com.dudlatitat.nextchapter.ui.theme.Space.s))
     }
-
-    editing?.let { d -> EditDaySheet(state, d.dow, vm, onClose = { editing = null }) }
 }
 
 @Composable
 private fun Legend(label: String, color: Color) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Box(Modifier.size(10.dp).background(color, CircleShape).border(1.dp, Night.muted.copy(alpha = 0.5f), CircleShape))
+        Box(Modifier.size(8.dp).background(color, CircleShape).border(1.dp, Night.muted.copy(alpha = 0.5f), CircleShape))
         Text(label, style = MaterialTheme.typography.labelSmall, color = Night.muted)
     }
 }
 
 /**
- * Edit the evenings, as a sheet: day chips across the top (hop between days; changes are saved
- * as you hop), the job, its first step and bad-day minimum, when it starts and what Start opens.
+ * Edit the evenings as a pushed screen with sticky Save CTA (zero nested modals when TimePicker opens).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun EditDaySheet(state: AppState, startDow: Int, vm: MainViewModel, onClose: () -> Unit) {
+private fun EditDayScreen(state: AppState, startDow: Int, vm: MainViewModel, onClose: () -> Unit) {
     var dow by remember { androidx.compose.runtime.mutableIntStateOf(startDow) }
     val d = state.routine.firstOrNull { it.dow == dow } ?: return
     var task by remember(dow) { mutableStateOf(d.task) }
@@ -225,7 +223,7 @@ private fun EditDaySheet(state: AppState, startDow: Int, vm: MainViewModel, onCl
     var kind by remember(dow) { mutableStateOf(d.kind) }
     var minutes by remember(dow) { androidx.compose.runtime.mutableIntStateOf(d.minutes) }
     var picking by remember { mutableStateOf(false) }
-    var note by remember { mutableStateOf<String?>(null) }
+    val feedback = com.dudlatitat.nextchapter.ui.components.LocalFeedback.current
     val valid = task.isNotBlank() && min.isNotBlank()
     fun edited() = d.copy(task = task.trim(), firstStep = step.trim(), minimum = min.trim(), kind = kind, minutes = minutes)
     fun saveIfChanged(): Boolean {
@@ -235,29 +233,26 @@ private fun EditDaySheet(state: AppState, startDow: Int, vm: MainViewModel, onCl
     }
     val dayName = { n: Int -> DayOfWeek.of(n).getDisplayName(TextStyle.SHORT, Locale.US) }
     val todayDow = LocalDate.now().dayOfWeek.value
-    androidx.compose.material3.ModalBottomSheet(
-        onDismissRequest = { saveIfChanged(); onClose() },
-        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = Night.ground1,
-    ) {
+    val closeAll: () -> Unit = { saveIfChanged(); onClose() }
+
+    Column(Modifier.fillMaxSize()) {
         Column(
-            Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = com.dudlatitat.nextchapter.ui.components.screenGutter(), vertical = com.dudlatitat.nextchapter.ui.theme.Space.m),
+            verticalArrangement = Arrangement.spacedBy(com.dudlatitat.nextchapter.ui.theme.Space.card),
         ) {
-            Text("Each evening · 每晚", style = MaterialTheme.typography.titleLarge, color = Night.ink)
+            com.dudlatitat.nextchapter.ui.components.SubHeader("Each evening", onBack = closeAll, zh = "每晚")
             com.dudlatitat.nextchapter.ui.components.SegmentedChips(
                 state.routine.map { (dayName(it.dow) + if (it.dow == todayDow) " ·" else "") to (if (it.dow == todayDow) Night.rose else Night.violet) },
                 state.routine.indexOfFirst { it.dow == dow },
-                onSelect = { i -> if (saveIfChanged()) note = "Saved ${dayName(dow)} ✓"; dow = state.routine[i].dow },
+                onSelect = { i -> if (saveIfChanged()) feedback?.show("Saved ${dayName(dow)}"); dow = state.routine[i].dow },
             )
-            note?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = Night.jade) }
             OutlinedTextField(task, { task = it.take(70) }, label = { Text("The job") }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(step, { step = it.take(60) }, label = { Text("Tiny first step") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(min, { min = it.take(60) }, label = { Text("Bad-day minimum") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(min, { min = it.take(60) }, label = { Text("Low-energy minimum") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             com.dudlatitat.nextchapter.ui.components.ListGroup {
                 com.dudlatitat.nextchapter.ui.components.ListRow(
                     "Starts at", subtitle = clockLabel(minutes), divider = false,
-                    leading = { com.dudlatitat.nextchapter.ui.components.IconBadge("时", Night.sun) }, onClick = { picking = true },
+                    leading = { com.dudlatitat.nextchapter.ui.components.IconBadge(com.dudlatitat.nextchapter.ui.components.Glyph.ROUTINE_START) }, onClick = { picking = true },
                 )
             }
             Text("Start opens", style = MaterialTheme.typography.labelLarge, color = Night.muted)
@@ -265,19 +260,20 @@ private fun EditDaySheet(state: AppState, startDow: Int, vm: MainViewModel, onCl
             com.dudlatitat.nextchapter.ui.components.SegmentedChips(
                 kinds.map { it.second to Night.sun }, kinds.indexOfFirst { it.first == kind }.coerceAtLeast(0), onSelect = { kind = kinds[it].first },
             )
-            Text("Tip: write {her} and it shows her name from Settings.", style = MaterialTheme.typography.labelSmall, color = Night.muted)
-            Spacer(Modifier.height(4.dp))
-            Button(
-                onClick = { if (valid) { vm.saveRoutineDay(edited()); onClose() } }, enabled = valid,
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Night.sun, contentColor = Night.ground2),
-            ) { Text("Save ${dayName(dow)}", style = MaterialTheme.typography.titleMedium) }
-            Routine.seed.firstOrNull { it.dow == dow }?.let { seed ->
-                TextButton(onClick = { task = seed.task; step = seed.firstStep; min = seed.minimum; kind = seed.kind; minutes = seed.minutes }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                    Text("Reset ${dayName(dow)} to the default", color = Night.muted)
-                }
-            }
+            Text("Tip: {her} inserts her name from Settings.", style = MaterialTheme.typography.labelSmall, color = Night.muted)
         }
+        com.dudlatitat.nextchapter.ui.components.StickyFooterCta(
+            text = "Save ${dayName(dow)}",
+            enabled = valid,
+            onClick = { if (valid) { vm.saveRoutineDay(edited()); feedback?.show("Saved ${dayName(dow)}"); onClose() } },
+            secondary = {
+                Routine.seed.firstOrNull { it.dow == dow }?.let { seed ->
+                    TextButton(onClick = { task = seed.task; step = seed.firstStep; min = seed.minimum; kind = seed.kind; minutes = seed.minutes }) {
+                        Text("Reset ${dayName(dow)} to default", color = Night.muted)
+                    }
+                }
+            },
+        )
     }
     if (picking) {
         val picker = rememberTimePickerState(minutes / 60, minutes % 60, is24Hour = false)

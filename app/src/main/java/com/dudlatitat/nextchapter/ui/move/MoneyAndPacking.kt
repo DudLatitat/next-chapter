@@ -16,6 +16,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
@@ -67,11 +68,8 @@ fun MoneyScreen(state: AppState, vm: MainViewModel, onBack: () -> Unit) {
     var editing by remember { mutableStateOf<BudgetItem?>(null) }
     val total = state.budget.sumOf { it.rmb }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = Night.ink) }
-            Text("Money · 人民币", style = MaterialTheme.typography.headlineSmall, color = Night.ink)
-        }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = com.dudlatitat.nextchapter.ui.components.screenGutter(), vertical = com.dudlatitat.nextchapter.ui.theme.Space.m), verticalArrangement = Arrangement.spacedBy(com.dudlatitat.nextchapter.ui.theme.Space.card)) {
+        com.dudlatitat.nextchapter.ui.components.SubHeader("Money", onBack = onBack, zh = "人民币", handleBack = false)
         GlassCard(highlight = true) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(usd, { v ->
@@ -111,7 +109,7 @@ fun MoneyScreen(state: AppState, vm: MainViewModel, onBack: () -> Unit) {
                         if (b.zh.isNotBlank()) Text(b.zh, style = MaterialTheme.typography.bodySmall, color = Night.muted)
                     }
                     Column(horizontalAlignment = Alignment.End) {
-                        Text(if (b.rmb > 0) yuan(b.rmb) else "tap to set", style = MaterialTheme.typography.bodyLarge, color = if (b.rmb > 0) Night.ink else Night.muted)
+                        Text(if (b.rmb > 0) yuan(b.rmb) else "Add amount", style = MaterialTheme.typography.bodyLarge, color = if (b.rmb > 0) Night.ink else Night.muted)
                         if (b.rmb > 0) Text("≈ ${money(Money.toWholeDollars(b.rmb.toDouble(), state.rate))}", style = MaterialTheme.typography.bodySmall, color = Night.muted)
                     }
                 }
@@ -158,30 +156,27 @@ fun MoneyScreen(state: AppState, vm: MainViewModel, onBack: () -> Unit) {
 fun PackingScreen(state: AppState, vm: MainViewModel, onBack: () -> Unit) {
     BackHandler(onBack = onBack)
     var adding by remember { mutableStateOf(false) }
-    var deleting by remember { mutableStateOf<PackItem?>(null) }
     var confirmReset by remember { mutableStateOf(false) }
+    val feedback = com.dudlatitat.nextchapter.ui.components.LocalFeedback.current
     val done = state.packing.count { it.done }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = Night.ink) }
-            Column(Modifier.weight(1f)) {
-                Text("Packing · 行李", style = MaterialTheme.typography.headlineSmall, color = Night.ink)
-                Text("$done of ${state.packing.size} packed", style = MaterialTheme.typography.bodySmall, color = Night.muted)
-            }
-        }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = com.dudlatitat.nextchapter.ui.components.screenGutter(), vertical = com.dudlatitat.nextchapter.ui.theme.Space.m), verticalArrangement = Arrangement.spacedBy(com.dudlatitat.nextchapter.ui.theme.Space.card)) {
+        com.dudlatitat.nextchapter.ui.components.SubHeader("Packing", onBack = onBack, zh = if (done == 0) "行李 · ${state.packing.size} items" else "行李 · $done of ${state.packing.size} packed", handleBack = false)
         Bar(if (state.packing.isEmpty()) 0f else done.toFloat() / state.packing.size, Night.rose)
         GlassCard {
             state.packing.forEach { item ->
-                Row(Modifier.fillMaxWidth().combinedClickable(onClick = { vm.togglePack(item) }, onLongClick = { deleting = item }), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().combinedClickable(onClick = { vm.togglePack(item) }), verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(item.done, { vm.togglePack(item) }, colors = CheckboxDefaults.colors(checkedColor = Night.rose, uncheckedColor = Night.muted))
-                    Text(item.title, style = MaterialTheme.typography.bodyLarge, color = if (item.done) Night.muted else Night.ink, textDecoration = if (item.done) TextDecoration.LineThrough else null)
+                    Text(item.title, style = MaterialTheme.typography.bodyLarge, color = if (item.done) Night.muted else Night.ink, textDecoration = if (item.done) TextDecoration.LineThrough else null, modifier = Modifier.weight(1f))
+                    IconButton(onClick = {
+                        vm.deletePack(item)
+                        feedback?.showUndo("Removed \"${item.title}\"") { vm.addPack(item.title) }
+                    }) { Icon(Icons.Rounded.Close, "Remove ${item.title}", tint = Night.muted) }
                 }
             }
             TextButton(onClick = { adding = true }) { Text("+ Add item", color = Night.sun) }
         }
-        OutlinedButton(onClick = { confirmReset = true }, modifier = Modifier.fillMaxWidth()) { Text("↻  Unpack all for the next trip", color = Night.muted) }
-        Text("Long-press an item to remove it.", style = MaterialTheme.typography.bodySmall, color = Night.muted)
+        OutlinedButton(onClick = { confirmReset = true }, modifier = Modifier.fillMaxWidth()) { Text("Unpack all for next trip", color = Night.muted) }
     }
 
     if (adding) {
@@ -192,14 +187,6 @@ fun PackingScreen(state: AppState, vm: MainViewModel, onBack: () -> Unit) {
             text = { OutlinedTextField(text, { text = it }, singleLine = true) },
             confirmButton = { TextButton(onClick = { vm.addPack(text); adding = false }, enabled = text.isNotBlank()) { Text("Add") } },
             dismissButton = { TextButton(onClick = { adding = false }) { Text("Cancel") } },
-        )
-    }
-    deleting?.let { item ->
-        AlertDialog(
-            onDismissRequest = { deleting = null },
-            title = { Text("Remove “${item.title}”?") },
-            confirmButton = { TextButton(onClick = { vm.deletePack(item); deleting = null }) { Text("Remove", color = Night.coral) } },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Keep") } },
         )
     }
     if (confirmReset) AlertDialog(

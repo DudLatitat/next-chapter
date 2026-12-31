@@ -40,8 +40,8 @@ data class Card(
 data class Deck(val id: String, val title: String, val hanzi: String, val blurb: String)
 
 val Decks = listOf(
-    Deck("yuling", "With Yuling", "我们", "Sweet and everyday lines for you two"),
-    Deck("idv", "Identity V", "第五人格", "Cryptic Notes callouts for playing with Yuling"),
+    Deck("yuling", "For us", "我们", "Sweet and everyday lines for you two"),
+    Deck("idv", "Identity V", "第五人格", "Cryptic Notes callouts for playing together"),
     Deck("games", "Gaming together", "一起玩", "Teaming up, cheering each other on, calling it a night"),
     Deck("text", "WeChat texting", "微信聊天", "What people actually type: openers, replies, chat habits"),
     Deck("trip", "Trip prep", "出发", "Airport, taxi, hotel, dinner with her family · opens 60 days before a trip"),
@@ -217,6 +217,8 @@ data class AppState(
     val reminderMinutes: Int = 7 * 60 + 30,
     /** Shown big in the phrasebook: your address there, and an allergy, both in Chinese. */
     val addressZh: String = "",
+    /** Optional display name shown on Today (typed in Settings; never hardcoded in public code). */
+    val myName: String = "",
     /** Her name and home city, as shown on Today and Move. Typed in Settings, so they live only on
      *  this phone (and its backups), never in the code, which is public. */
     val herName: String = "",

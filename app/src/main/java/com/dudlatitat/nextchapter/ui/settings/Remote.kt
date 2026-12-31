@@ -93,20 +93,19 @@ import kotlinx.coroutines.launch
 @Composable
 fun RemoteScreen(server: DesktopServer?, vm: com.dudlatitat.nextchapter.MainViewModel, onBack: () -> Unit) {
     BackHandler(onBack = onBack)
-    val haptic = LocalHapticFeedback.current
+    val haptic = com.dudlatitat.nextchapter.ui.components.rememberHaptic()
     val none = remember { MutableStateFlow<PageState?>(null) }
     val page by (server?.page ?: none).collectAsState()
     fun press(cmd: String, value: Int) {
-        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        haptic(com.dudlatitat.nextchapter.ui.components.HapticKind.Tap)
         server?.send(cmd, value)
     }
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(Modifier.padding(top = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = Night.ink) }
-            Text("Phone remote", style = MaterialTheme.typography.headlineSmall, color = Night.ink, modifier = Modifier.weight(1f))
-            if (server != null) Connection(server)
-        }
+    Column(Modifier.fillMaxSize().padding(horizontal = com.dudlatitat.nextchapter.ui.components.screenGutter(), vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        com.dudlatitat.nextchapter.ui.components.SubHeader(
+            "Phone remote", onBack = onBack, handleBack = false,
+            actions = { if (server != null) Connection(server) },
+        )
         if (server == null) {
             GlassCard { Text("Turn on \"Available on my computer\" first.", color = Night.coral) }
         } else RemoteBody(server, vm, page) { c, v -> press(c, v) }
@@ -120,13 +119,17 @@ private fun Connection(server: DesktopServer) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(3000) } }
     val live = seen > 0 && now - seen < 30_000
-    val glow by rememberInfiniteTransition(label = "dot").animateFloat(
-        0.35f, 1f, infiniteRepeatable(tween(1400, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "glow",
-    )
+    val calm = com.dudlatitat.nextchapter.ui.components.LocalReduceMotion.current
+    val glow = if (calm || !live) 0.9f else {
+        val g by rememberInfiniteTransition(label = "dot").animateFloat(
+            0.35f, 1f, infiniteRepeatable(tween(1400, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "glow",
+        )
+        g
+    }
     val color = if (live) Night.jade else Night.muted
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(9.dp).graphicsLayer { alpha = if (live) glow else 0.6f }.background(color, CircleShape))
-        Spacer(Modifier.width(6.dp))
+        Box(Modifier.size(8.dp).graphicsLayer { alpha = if (live) glow else 0.6f }.background(color, CircleShape))
+        Spacer(Modifier.width(8.dp))
         Text(if (live) "Connected" else "Waiting", style = MaterialTheme.typography.labelMedium, color = color)
     }
 }
@@ -361,7 +364,7 @@ private fun TouchPad(server: DesktopServer, modifier: Modifier, onTop: () -> Uni
 @Composable
 private fun RowScope.Segment(label: String, on: Boolean, onClick: () -> Unit) {
     val bg by animateColorAsState(if (on) Night.sun else Color.Transparent, label = "seg")
-    val fg by animateColorAsState(if (on) Color(0xFF1A1F3D) else Night.muted, label = "segText")
+    val fg by animateColorAsState(if (on) Night.onSun else Night.muted, label = "segText")
     Box(
         Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(50)).background(bg).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,

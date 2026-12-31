@@ -63,7 +63,7 @@ class DesktopService : Service() {
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "On my computer", NotificationManager.IMPORTANCE_LOW))
         val open = PendingIntent.getActivity(this, 30, Intent(this, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val stop = PendingIntent.getService(this, 31, Intent(this, DesktopService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val where = DesktopServer.localAddresses().firstOrNull()?.let { "http://$it:8090" } ?: "your home Wi-Fi"
+        val where = DesktopServer.localAddresses().firstOrNull()?.let { "http://$it:${com.dudlatitat.nextchapter.BuildConfig.DESKTOP_PORT}" } ?: "your home Wi-Fi"
         return NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_launcher_monochrome)
             .setContentTitle("Next Chapter is open to your computer")
@@ -106,8 +106,28 @@ object Desktop {
 
     /** Unpairs all computers (works whether or not it's running). */
     fun forgetAll(context: Context) {
-        running.value?.forgetAll() ?: prefs(context).edit().putStringSet("tokens", emptySet()).apply()
+        running.value?.forgetAll() ?: com.dudlatitat.nextchapter.security.SecretStore.putStringSet(prefs(context), "tokens", emptySet())
     }
 
-    fun pairedCount(context: Context): Int = prefs(context).getStringSet("tokens", emptySet())?.size ?: 0
+    fun pairedCount(context: Context): Int = com.dudlatitat.nextchapter.security.SecretStore.getStringSet(prefs(context), "tokens").size
+
+    /** Home Wi-Fi safeguard: when on (default), pauses LAN access on foreign /24 subnets (e.g., hotel/cafe Wi-Fi). */
+    fun homeOnly(context: Context): Boolean = prefs(context).getBoolean("home_only", true)
+    fun setHomeOnly(context: Context, on: Boolean) = prefs(context).edit().putBoolean("home_only", on).apply()
+    fun homeSubnet(context: Context): String? = prefs(context).getString("home_subnet", null)?.takeIf { it.isNotBlank() }
+
+    /** Saves the current Wi-Fi /24 subnet as the trusted home network. */
+    fun trustCurrentNetwork(context: Context): String? {
+        val sub = DesktopServer.localAddresses().firstNotNullOfOrNull { Http.subnet24(it) } ?: return null
+        prefs(context).edit().putString("home_subnet", sub).apply()
+        return sub
+    }
+
+    /** True if the phone is currently on its trusted home subnet (or homeOnly is off / not yet pinned). */
+    fun isTrustedNetwork(context: Context): Boolean {
+        if (!homeOnly(context)) return true
+        val saved = homeSubnet(context) ?: return true
+        val current = DesktopServer.localAddresses().mapNotNull { Http.subnet24(it) }
+        return current.isEmpty() || saved in current
+    }
 }

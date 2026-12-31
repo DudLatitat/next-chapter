@@ -40,6 +40,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun wroteChar() = store.edit { it.copy(charsWritten = it.charsWritten + 1) }
     fun seeMilestones(ids: List<String>) = store.edit { s -> s.copy(milestonesSeen = (s.milestonesSeen + ids).distinct()) }
     fun setTripMode(mode: String) = store.edit { it.copy(tripMode = mode) }
+    fun setMe(name: String) = store.edit { it.copy(myName = name.trim().take(30)) }
     fun setHer(name: String, city: String) = store.edit { it.copy(herName = name.trim().take(30), herCity = city.trim().take(40)) }
 
     // Fare alerts
@@ -108,6 +109,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         s.copy(prices = (s.prices + PriceSeen("price:${System.currentTimeMillis()}", java.time.LocalDate.now().toString(), price, source.trim())).takeLast(300))
     }
     fun deletePrice(p: PriceSeen) = store.edit { s -> s.copy(prices = s.prices.filterNot { it.id == p.id }) }
+    fun restorePrice(p: PriceSeen) = store.edit { s -> if (s.prices.any { it.id == p.id }) s else s.copy(prices = (s.prices + p).sortedBy { it.day }.takeLast(300)) }
 
     // Packing
     fun togglePack(item: PackItem) = store.edit { s -> s.copy(packing = s.packing.map { if (it.id == item.id) it.copy(done = !it.done) else it }) }
@@ -141,6 +143,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun addCard(hanzi: String, pinyin: String, english: String) = store.edit { s -> com.dudlatitat.nextchapter.data.CardEdits.add(s, hanzi, pinyin, english) }
 
     fun deleteCard(card: Card) = store.edit { s -> com.dudlatitat.nextchapter.data.CardEdits.delete(s, card.id) }
+    fun restoreCard(card: Card) = store.edit { s -> if (s.cards.any { it.id == card.id }) s else s.copy(cards = s.cards + card) }
 
     fun toggleTask(task: MoveTask) = store.edit { s ->
         // Steps linked to the Life tab (certs, the degree) are updated there and mirrored here.
@@ -211,6 +214,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
     fun toggleClass(id: String) = store.edit { s -> com.dudlatitat.nextchapter.data.Career.sync(s.copy(classes = s.classes.map { if (it.id == id) it.copy(done = !it.done) else it })) }
     fun deleteClass(id: String) = store.edit { s -> com.dudlatitat.nextchapter.data.Career.sync(s.copy(classes = s.classes.filterNot { it.id == id })) }
+    fun restoreClass(c: com.dudlatitat.nextchapter.data.SchoolClass) = store.edit { s -> if (s.classes.any { it.id == c.id }) s else com.dudlatitat.nextchapter.data.Career.sync(s.copy(classes = s.classes + c)) }
     fun saveJob(job: com.dudlatitat.nextchapter.data.JobPosting) {
         store.edit { s -> s.copy(jobs = if (s.jobs.any { it.id == job.id }) s.jobs.map { if (it.id == job.id) job else it } else s.jobs + job) }
         com.dudlatitat.nextchapter.notify.Deadlines.schedule(getApplication(), store.state.value)

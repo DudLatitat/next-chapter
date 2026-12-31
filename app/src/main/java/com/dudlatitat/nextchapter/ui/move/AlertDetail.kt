@@ -60,6 +60,7 @@ private fun stamp(ms: Long) = DateFormat.getDateTimeInstance(DateFormat.SHORT, D
 private fun hm(min: Int) = if (min <= 0) "" else "${min / 60}h ${min % 60}m"
 
 private fun openUrl(context: android.content.Context, url: String) {
+    if (!com.dudlatitat.nextchapter.data.SafeLinks.isSafeExternalUrl(url)) return
     try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
 }
 
@@ -80,18 +81,17 @@ fun AlertDetail(state: AppState, vm: MainViewModel, alert: FareAlert, onEdit: ()
 
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(horizontal = com.dudlatitat.nextchapter.ui.components.screenGutter(), vertical = com.dudlatitat.nextchapter.ui.theme.Space.m),
+        verticalArrangement = Arrangement.spacedBy(com.dudlatitat.nextchapter.ui.theme.Space.card),
     ) {
         item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = Night.ink) }
-                Column(Modifier.weight(1f)) {
-                    Text("${alert.from} → ${alert.to.replace(",", "/")}", style = MaterialTheme.typography.headlineSmall, color = Night.ink)
-                    Text("Leave ${md(alert.departStart)}–${md(alert.departEnd)} · stay ${alert.minDays}–${alert.maxDays} days · ≤ ${money(alert.maxPrice)}", style = MaterialTheme.typography.bodySmall, color = Night.muted)
-                }
-                TextButton(onClick = onEdit) { Text("Edit", color = Night.sun) }
-            }
+            com.dudlatitat.nextchapter.ui.components.SubHeader(
+                "${alert.from} → ${alert.to.replace(",", "/")}",
+                onBack = onBack,
+                zh = "Leave ${md(alert.departStart)}–${md(alert.departEnd)} · ≤ ${money(alert.maxPrice)}",
+                handleBack = false,
+                actions = { TextButton(onClick = onEdit) { Text("Edit", color = Night.sun) } },
+            )
         }
 
         // What happens next
