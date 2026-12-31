@@ -41,6 +41,7 @@ import com.dudlatitat.nextchapter.ui.move.MoveScreen
 import com.dudlatitat.nextchapter.ui.theme.Night
 import com.dudlatitat.nextchapter.ui.theme.StarryBackdrop
 import com.dudlatitat.nextchapter.ui.today.TodayScreen
+import com.dudlatitat.nextchapter.ui.today.tripModeOn
 import com.dudlatitat.nextchapter.ui.settings.SettingsScreen
 
 enum class Tab(val label: String, val icon: ImageVector) {

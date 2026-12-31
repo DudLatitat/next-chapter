@@ -127,7 +127,7 @@ object Http {
             "desktop/app/${m.groupValues[1]}.${m.groupValues[2]}" to mime
         }
 
-    /** "/fonts/nunito-regular.ttf" → canonical font key (served from res/font/*.ttf with 0 KB extra APK size). */
+    /** "/fonts/nunito-regular.ttf" → canonical font key (served from res/font TTF resources with 0 KB extra APK size). */
     fun fontKey(path: String): String? =
         Regex("^/fonts/([a-z0-9-]{1,40})\\.ttf$").find(path)?.groupValues?.get(1)
 

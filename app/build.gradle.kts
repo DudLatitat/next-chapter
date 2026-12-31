@@ -41,24 +41,24 @@ android {
     buildTypes {
         debug {
             signingConfigs.findByName("shared")?.let { signingConfig = it }
-            buildConfigField("Boolean", "IS_BETA", "false")
-            buildConfigField("Int", "DESKTOP_PORT", "8090")
+            buildConfigField("boolean", "IS_BETA", "false")
+            buildConfigField("int", "DESKTOP_PORT", "8090")
         }
         release {
             signingConfigs.findByName("shared")?.let { signingConfig = it }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            buildConfigField("Boolean", "IS_BETA", "false")
-            buildConfigField("Int", "DESKTOP_PORT", "8090")
+            buildConfigField("boolean", "IS_BETA", "false")
+            buildConfigField("int", "DESKTOP_PORT", "8090")
         }
         create("beta") {
             initWith(getByName("release"))
             applicationIdSuffix = ".beta"
             versionNameSuffix = "-beta"
             matchingFallbacks += listOf("release")
-            buildConfigField("Boolean", "IS_BETA", "true")
-            buildConfigField("Int", "DESKTOP_PORT", "8091")
+            buildConfigField("boolean", "IS_BETA", "true")
+            buildConfigField("int", "DESKTOP_PORT", "8091")
         }
     }
 
