@@ -321,9 +321,9 @@ fun SettingsScreen(state: AppState, vm: MainViewModel, onBack: () -> Unit) {
                 SectionLabel("Theme")
                 GlassCard {
                     Text("Color mode", style = MaterialTheme.typography.titleMedium, color = Night.ink)
-                    Text("Daylight boosts outdoor readability while travelling.", style = MaterialTheme.typography.bodySmall, color = Night.muted)
+                    Text("Twilight is colorful dusk; Sunlit boosts outdoor readability.", style = MaterialTheme.typography.bodySmall, color = Night.muted)
                     Spacer(Modifier.height(12.dp))
-                    val modes = listOf("dark" to "Night-Sea", "light" to "Daylight", "trip" to "Auto in Trip")
+                    val modes = listOf("dark" to "Twilight", "light" to "Sunlit", "trip" to "Auto in Trip")
                     com.dudlatitat.nextchapter.ui.components.SegmentedChips(
                         modes.map { it.second to Night.sun },
                         selected = modes.indexOfFirst { it.first == lk.theme.value }.coerceAtLeast(0),

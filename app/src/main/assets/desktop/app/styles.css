@@ -44,47 +44,48 @@
 }
 
 :root {
-  /* Night-Sea Frost v2 (default) */
-  --ground: #0B1129;
-  --ground2: #17214A;
-  --sky-glow: #2C4280;
-  --card: rgba(29, 40, 86, 0.78);
-  --card-solid: #1D2856;
-  --card-high: rgba(38, 52, 108, 0.86);
-  --sheet: rgba(15, 22, 52, 0.96);
-  --header-bg: rgba(11, 17, 41, 0.88);
-  --input-bg: rgba(9, 14, 36, 0.68);
-  --line: rgba(238, 241, 255, 0.11);
-  --line-strong: rgba(238, 241, 255, 0.18);
-  --surface-tint: rgba(255, 255, 255, 0.05);
-  --surface-hover: rgba(255, 255, 255, 0.09);
+  /* Luminous Twilight (Direction B — default) */
+  --ground: #151642;
+  --ground2: #24337E;
+  --sky-glow: #FF7B89;
+  --card: rgba(255, 255, 255, 0.11);
+  --card-solid: #26337A;
+  --card-high: rgba(255, 255, 255, 0.16);
+  --sheet: rgba(28, 37, 96, 0.96);
+  --header-bg: rgba(26, 36, 92, 0.86);
+  --input-bg: rgba(18, 24, 68, 0.65);
+  --line: rgba(255, 255, 255, 0.18);
+  --line-strong: rgba(255, 255, 255, 0.28);
+  --surface-tint: rgba(255, 255, 255, 0.08);
+  --surface-hover: rgba(255, 255, 255, 0.14);
 
-  --ink: #EEF1FF;
-  --muted: #A9B1D6;
-  --sun: #FFCF7A;
-  --on-sun: #141A3A;
-  --rose: #FF8FB1;
-  --jade: #4FB3A9;
-  --jade-hi: #7ED6C9;
-  --violet: #8E94F2;
-  --violet-hi: #C5C9FF;
-  --coral: #FF6B6B;
-  --coral-soft: #FFC2C2;
-  --pearl: #E8E3D3;
-  --mint: #9BE3C0;
-  --gold-real: #FFC85A;
+  --ink: #FDFBFF;
+  --muted: #C2CAEB;
+  --sun: #FFD166;
+  --on-sun: #1B1538;
+  --rose: #FF82B2;
+  --jade: #3AE3BD;
+  --jade-hi: #7AF2D7;
+  --violet: #B8A6FF;
+  --violet-hi: #DDD4FF;
+  --coral: #FF7B89;
+  --coral-soft: #FFC4CA;
+  --pearl: #FAF0DF;
+  --mint: #58ECC2;
+  --gold-real: #FFD166;
+  --cta-bg: linear-gradient(135deg, #FF8468 0%, #FFC857 100%);
 
   --wechat-bubble: #95EC69;
   --wechat-ink: #111111;
   --wechat-sub: #2E5220;
 
-  --term-bg: rgba(5, 8, 22, 0.95);
-  --term-ink: #CDD3F3;
-  --term-pr: #E8C88A;
-  --term-err: #FF9D9D;
-  --term-ok: #8FE3D6;
-  --term-note: #B7BBFF;
-  --stamp-bg: #10203C;
+  --term-bg: rgba(12, 16, 44, 0.95);
+  --term-ink: #E0E5FF;
+  --term-pr: #FFD166;
+  --term-err: #FF9EA8;
+  --term-ok: #7AF2D7;
+  --term-note: #CFC4FF;
+  --stamp-bg: #1B2963;
 
   --display: "Fraunces", Georgia, serif;
   --sans: "Nunito", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
@@ -92,47 +93,49 @@
   --zh: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif;
 
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 24px; --s8: 32px;
-  --r-sm: 12px; --r-md: 16px; --r-lg: 20px; --r-xl: 24px;
+  --r-sm: 12px; --r-md: 16px; --r-lg: 20px; --r-xl: 26px;
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --shadow-card: 0 20px 50px -30px rgba(0, 0, 0, 0.65);
+  --shadow-card: 0 20px 50px -28px rgba(10, 12, 42, 0.55);
 }
 
 [data-theme="light"] {
-  --ground: #F5F2EB;
-  --ground2: #ECE7DC;
-  --sky-glow: #E2D9C5;
-  --card: rgba(255, 253, 249, 0.94);
-  --card-solid: #FFFDF9;
+  /* Sunlit Chengdu (Direction A — Daylight) */
+  --ground: #FAF5EE;
+  --ground2: #F4E9DC;
+  --sky-glow: #FF9E7D;
+  --card: rgba(255, 255, 255, 0.96);
+  --card-solid: #FFFFFF;
   --card-high: #FFFFFF;
-  --sheet: rgba(255, 253, 249, 0.98);
-  --header-bg: rgba(245, 242, 235, 0.92);
+  --sheet: rgba(255, 255, 255, 0.98);
+  --header-bg: rgba(250, 245, 238, 0.90);
   --input-bg: #FFFFFF;
-  --line: rgba(24, 34, 68, 0.13);
-  --line-strong: rgba(24, 34, 68, 0.24);
-  --surface-tint: rgba(24, 34, 68, 0.045);
-  --surface-hover: rgba(24, 34, 68, 0.085);
+  --line: rgba(28, 32, 51, 0.11);
+  --line-strong: rgba(28, 32, 51, 0.22);
+  --surface-tint: rgba(28, 32, 51, 0.045);
+  --surface-hover: rgba(28, 32, 51, 0.085);
 
-  --ink: #182244;
-  --muted: #4E5B7D;
-  --sun: #A86400;
+  --ink: #1C2033;
+  --muted: #5B627A;
+  --sun: #D97D0C;
   --on-sun: #FFFFFF;
-  --rose: #B83364;
-  --jade: #12786D;
-  --jade-hi: #1C988A;
-  --violet: #4F56B8;
-  --violet-hi: #3F46A6;
-  --coral: #C23636;
-  --coral-soft: #9B2222;
-  --pearl: #6C5D43;
-  --mint: #167A52;
-  --gold-real: #9E6200;
+  --rose: #E04877;
+  --jade: #0E967E;
+  --jade-hi: #18B499;
+  --violet: #5856D6;
+  --violet-hi: #4341B8;
+  --coral: #E85D4A;
+  --coral-soft: #B83625;
+  --pearl: #785E3B;
+  --mint: #16996A;
+  --gold-real: #C46F06;
+  --cta-bg: linear-gradient(135deg, #E85D4A 0%, #F2913D 100%);
 
   --wechat-bubble: #95EC69;
   --wechat-ink: #111111;
   --wechat-sub: #2A4C1C;
 
-  --stamp-bg: #EEF8F6;
-  --shadow-card: 0 14px 36px -24px rgba(24, 34, 68, 0.22);
+  --stamp-bg: #EBF9F5;
+  --shadow-card: 0 14px 36px -22px rgba(45, 34, 22, 0.18);
 }
 
 * { box-sizing: border-box; }
@@ -143,7 +146,10 @@ body {
   overflow-x: hidden;
   font: 15px/1.55 var(--sans);
   font-variant-numeric: tabular-nums;
-  background: radial-gradient(1400px 800px at 75% -15%, var(--sky-glow) 0%, var(--ground2) 42%, var(--ground) 100%) fixed;
+  background:
+    radial-gradient(1100px 620px at 85% -12%, color-mix(in srgb, var(--sky-glow) 34%, transparent) 0%, transparent 65%),
+    radial-gradient(900px 540px at 12% 4%, color-mix(in srgb, var(--sun) 18%, transparent) 0%, transparent 62%),
+    linear-gradient(180deg, var(--ground2) 0%, var(--ground) 100%) fixed;
 }
 
 .sr-only {
@@ -201,7 +207,7 @@ nav button {
   white-space: nowrap;
 }
 nav button:hover { color: var(--ink); }
-nav button.on { background: var(--sun); color: var(--on-sun); }
+nav button.on { background: var(--cta-bg); color: var(--on-sun); }
 
 .stats { margin-left: auto; display: flex; gap: var(--s2); align-items: center; }
 .status-strip {
@@ -242,10 +248,10 @@ button { font: inherit; }
 
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--s2);
-  border: 0; border-radius: var(--r-sm);
-  min-height: 44px; padding: 0 18px;
-  cursor: pointer; color: var(--on-sun); background: var(--sun);
-  font-weight: 600; font-size: 14.5px;
+  border: 0; border-radius: 999px;
+  min-height: 44px; padding: 0 20px;
+  cursor: pointer; color: var(--on-sun); background: var(--cta-bg);
+  font-weight: 700; font-size: 14.5px;
   transition: transform 140ms var(--ease-out), filter 180ms var(--ease-out), background 180ms var(--ease-out);
 }
 .btn:hover { filter: brightness(1.06); }

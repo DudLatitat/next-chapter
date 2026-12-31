@@ -29,7 +29,7 @@ import kotlin.math.PI
 import kotlin.math.sin
 import kotlin.random.Random
 
-/** Strict 4-point spacing scale (DESIGN.target.md): 4 / 8 / 12 / 16 / 20 / 24 / 32dp. */
+/** Strict 4-point spacing scale: 4 / 8 / 12 / 16 / 20 / 24 / 32dp. */
 object Space {
     val xs = 4.dp
     val s = 8.dp
@@ -39,18 +39,20 @@ object Space {
     val xl = 24.dp
     val xxl = 32.dp
     val card = 12.dp
+    /** Bottom clearance for scrollable tab screens so content clears the floating dock. */
+    val dockClear = 104.dp
 }
 
-/** Unified 5-step corner radius scale (DESIGN.target.md). */
+/** Unified 5-step corner radius scale. */
 object Radius {
     val xs = 4.dp
     val sm = 12.dp
     val md = 16.dp
     val lg = 20.dp
-    val xl = 24.dp
+    val xl = 26.dp
 }
 
-/** Domain tokens for WeChat texting practice bubbles (no raw hex literals in screens). */
+/** Domain tokens for WeChat texting practice bubbles. */
 object WeChat {
     val bubble = Color(0xFF95EC69)
     val onBubble = Color(0xFF111111)
@@ -83,69 +85,92 @@ data class ThemePalette(
     val pearl: Color,
     val mint: Color,
     val lantern: Color,
+    val ctaStart: Color,
+    val ctaEnd: Color,
+    val skyStart: Color,
+    val skyMid: Color,
+    val skyEnd: Color,
 ) {
-    val ground: Brush get() = Brush.verticalGradient(0f to groundTop, 0.25f to ground1, 0.6f to ground2, 1f to groundBottom)
+    val ground: Brush get() = Brush.verticalGradient(0f to groundTop, 0.35f to ground1, 0.72f to ground2, 1f to groundBottom)
     val cardBrush: Brush get() = Brush.verticalGradient(listOf(cardTop, cardBottom))
+    val ctaBrush: Brush get() = Brush.horizontalGradient(listOf(ctaStart, ctaEnd))
 }
 
+/**
+ * Luminous Twilight (Direction B): rich royal-cobalt & twilight-violet canvas crowned with
+ * coral-apricot sunset light, translucent glass cards, marigold gold, electric mint & sakura pink.
+ */
 val NightSeaPalette = ThemePalette(
     isLight = false,
-    groundTop = Color(0xFF2A3E78),
-    ground1 = Color(0xFF17214A),
-    ground2 = Color(0xFF0E1532),
-    groundBottom = Color(0xFF0B1129),
-    card = Color(0xFF18214A),
-    cardHigh = Color(0xFF1D2752),
-    cardTop = Color(0xFF243063),
-    cardBottom = Color(0xFF1A2350),
-    sheet = Color(0xFF141D42),
-    outline = Color(0xFF2E3866),
-    muted = Color(0xFFA9B1D6),
-    ink = Color(0xFFEEF1FF),
-    tabBar = Color(0xEB090D20),
-    sun = Color(0xFFFFCF7A),
-    onSun = Color(0xFF1C1404),
-    rose = Color(0xFFFF8FB1),
-    onRose = Color(0xFF2E0B17),
-    jade = Color(0xFF4FB3A9),
-    violet = Color(0xFF8E94F2),
-    coral = Color(0xFFFF6B6B),
-    pearl = Color(0xFFE8E3D3),
-    mint = Color(0xFF9BE3C0),
-    lantern = Color(0xFFFF8A5B),
-)
-
-/** High-contrast Daylight palette (WCAG AA >= 4.5:1) for outdoor travel / Trip Mode or user choice. */
-val DaylightPalette = ThemePalette(
-    isLight = true,
-    groundTop = Color(0xFFE3ECFA),
-    ground1 = Color(0xFFF1F5FC),
-    ground2 = Color(0xFFF6F7FB),
-    groundBottom = Color(0xFFEDF1F8),
-    card = Color(0xFFFFFFFF),
-    cardHigh = Color(0xFFF8FAFE),
-    cardTop = Color(0xFFFFFFFF),
-    cardBottom = Color(0xFFF4F6FC),
-    sheet = Color(0xFFFFFFFF),
-    outline = Color(0xFFD0D6E8),
-    muted = Color(0xFF4F5878),
-    ink = Color(0xFF141A33),
-    tabBar = Color(0xF5FFFFFF),
-    sun = Color(0xFF9A6700),
-    onSun = Color(0xFFFFFFFF),
-    rose = Color(0xFFB8325B),
-    onRose = Color(0xFFFFFFFF),
-    jade = Color(0xFF1B7A70),
-    violet = Color(0xFF4E54B5),
-    coral = Color(0xFFC43434),
-    pearl = Color(0xFF6B5F42),
-    mint = Color(0xFF1E7B54),
-    lantern = Color(0xFFC95125),
+    groundTop = Color(0xFF2B3B96),
+    ground1 = Color(0xFF202B72),
+    ground2 = Color(0xFF1A2059),
+    groundBottom = Color(0xFF151642),
+    card = Color(0xFF28347A),
+    cardHigh = Color(0xFF334294),
+    cardTop = Color(0xFF3C4CA6),
+    cardBottom = Color(0xFF273276),
+    sheet = Color(0xFF1C2560),
+    outline = Color(0xFF5D6EC4),
+    muted = Color(0xFFC2CAEB),
+    ink = Color(0xFFFDFBFF),
+    tabBar = Color(0xE61D2763),
+    sun = Color(0xFFFFD166),
+    onSun = Color(0xFF1B1538),
+    rose = Color(0xFFFF82B2),
+    onRose = Color(0xFF2C0D22),
+    jade = Color(0xFF3AE3BD),
+    violet = Color(0xFFB8A6FF),
+    coral = Color(0xFFFF7B89),
+    pearl = Color(0xFFFAF0DF),
+    mint = Color(0xFF58ECC2),
+    lantern = Color(0xFFFF8468),
+    ctaStart = Color(0xFFFF8468),
+    ctaEnd = Color(0xFFFFC857),
+    skyStart = Color(0xFFFF7B89),
+    skyMid = Color(0xFFFFAE6D),
+    skyEnd = Color(0xFF7D64E6),
 )
 
 /**
- * Single semantic color source of truth. Backed by Compose state so switching Night-Sea <-> Daylight
- * recomposes every screen immediately with zero broken references.
+ * Sunlit Chengdu (Direction A): bright warm sunlit cream canvas, peach-to-sky horizon,
+ * crisp white elevated cards, terracotta coral, emerald jade, marigold & royal indigo.
+ */
+val DaylightPalette = ThemePalette(
+    isLight = true,
+    groundTop = Color(0xFFFFC988),
+    ground1 = Color(0xFFFAF5EE),
+    ground2 = Color(0xFFFAF5EE),
+    groundBottom = Color(0xFFF2E9DC),
+    card = Color(0xFFFFFFFF),
+    cardHigh = Color(0xFFFFFBF6),
+    cardTop = Color(0xFFFFFFFF),
+    cardBottom = Color(0xFFFFF9F2),
+    sheet = Color(0xFFFFFFFF),
+    outline = Color(0xFFE0D6C8),
+    muted = Color(0xFF5B627A),
+    ink = Color(0xFF1C2033),
+    tabBar = Color(0xF5FFFFFF),
+    sun = Color(0xFFD97D0C),
+    onSun = Color(0xFFFFFFFF),
+    rose = Color(0xFFE04877),
+    onRose = Color(0xFFFFFFFF),
+    jade = Color(0xFF0E967E),
+    violet = Color(0xFF5856D6),
+    coral = Color(0xFFE85D4A),
+    pearl = Color(0xFF785E3B),
+    mint = Color(0xFF16996A),
+    lantern = Color(0xFFE85D4A),
+    ctaStart = Color(0xFFE85D4A),
+    ctaEnd = Color(0xFFF2913D),
+    skyStart = Color(0xFFFF9E7D),
+    skyMid = Color(0xFFFFC988),
+    skyEnd = Color(0xFFA6D8F5),
+)
+
+/**
+ * Single semantic color source of truth. Backed by Compose state so switching Twilight <-> Sunlit
+ * recomposes every screen live.
  */
 object Night {
     var active by mutableStateOf(NightSeaPalette)
@@ -172,15 +197,18 @@ object Night {
     val jade get() = active.jade
     val violet get() = active.violet
     val coral get() = active.coral
-    /** Faith (prayer, Sunday). */
     val pearl get() = active.pearl
-    /** Health (body, routine nights). */
     val mint get() = active.mint
-    /** Celebratory lantern glow. */
     val lantern get() = active.lantern
+    val ctaStart get() = active.ctaStart
+    val ctaEnd get() = active.ctaEnd
+    val skyStart get() = active.skyStart
+    val skyMid get() = active.skyMid
+    val skyEnd get() = active.skyEnd
 
     val ground get() = active.ground
     val cardBrush get() = active.cardBrush
+    val ctaBrush get() = active.ctaBrush
 }
 
 val Nunito = FontFamily(
@@ -191,10 +219,8 @@ val Nunito = FontFamily(
     Font(R.font.nunito_extrabold, FontWeight.ExtraBold),
 )
 
-/** JetBrains Mono (OFL, subset): numbers, times, money and the status line only. */
 val Mono = FontFamily(Font(R.font.jbmono_medium, FontWeight.Medium), Font(R.font.jbmono_medium, FontWeight.Normal))
 
-/** Mono text for readouts (status line, timers, counts): tabular digits, a touch of tracking. */
 val MonoStyle = TextStyle(
     fontFamily = Mono,
     fontWeight = FontWeight.Medium,
@@ -213,10 +239,9 @@ val Fraunces = FontFamily(
     Font(R.font.fraunces_italic, FontWeight.Normal, FontStyle.Italic),
 )
 
-/** Disciplined 5-role typography with global tabular numerals (DESIGN.target.md). */
 private val AppTypography: Typography = Typography(
-    displayLarge = TextStyle(fontFamily = Fraunces, fontWeight = FontWeight.SemiBold, fontSize = 44.sp, lineHeight = 50.sp, letterSpacing = (-0.8).sp, fontFeatureSettings = "tnum"),
-    displayMedium = TextStyle(fontFamily = Fraunces, fontWeight = FontWeight.SemiBold, fontSize = 36.sp, lineHeight = 42.sp, letterSpacing = (-0.6).sp, fontFeatureSettings = "tnum"),
+    displayLarge = TextStyle(fontFamily = Fraunces, fontWeight = FontWeight.SemiBold, fontSize = 46.sp, lineHeight = 52.sp, letterSpacing = (-0.8).sp, fontFeatureSettings = "tnum"),
+    displayMedium = TextStyle(fontFamily = Fraunces, fontWeight = FontWeight.SemiBold, fontSize = 38.sp, lineHeight = 44.sp, letterSpacing = (-0.6).sp, fontFeatureSettings = "tnum"),
     displaySmall = TextStyle(fontFamily = Fraunces, fontWeight = FontWeight.SemiBold, fontSize = 32.sp, lineHeight = 38.sp, letterSpacing = (-0.5).sp, fontFeatureSettings = "tnum"),
     headlineLarge = TextStyle(fontFamily = Fraunces, fontWeight = FontWeight.SemiBold, fontSize = 32.sp, lineHeight = 38.sp, letterSpacing = (-0.5).sp, fontFeatureSettings = "tnum"),
     headlineMedium = TextStyle(fontFamily = Fraunces, fontWeight = FontWeight.SemiBold, fontSize = 26.sp, lineHeight = 32.sp, letterSpacing = (-0.3).sp, fontFeatureSettings = "tnum"),
@@ -240,38 +265,38 @@ private val DarkColors = darkColorScheme(
     tertiary = NightSeaPalette.jade,
     background = NightSeaPalette.ground2,
     onBackground = NightSeaPalette.ink,
-    surface = Color(0xFF131B40),
+    surface = Color(0xFF1D2663),
     onSurface = NightSeaPalette.ink,
-    surfaceVariant = Color(0xFF263160),
+    surfaceVariant = Color(0xFF2F3C88),
     onSurfaceVariant = NightSeaPalette.muted,
-    surfaceContainerLowest = Color(0xFF0A0F26),
-    surfaceContainerLow = Color(0xFF151D44),
+    surfaceContainerLowest = Color(0xFF131740),
+    surfaceContainerLow = Color(0xFF1B245C),
     surfaceContainer = NightSeaPalette.card,
     surfaceContainerHigh = NightSeaPalette.cardHigh,
-    surfaceContainerHighest = Color(0xFF263160),
-    outline = Color(0xFF6E77A3),
+    surfaceContainerHighest = Color(0xFF3A49A0),
+    outline = Color(0xFF7D8CE0),
     outlineVariant = NightSeaPalette.outline,
     error = NightSeaPalette.coral,
 )
 
 private val LightColors = lightColorScheme(
-    primary = DaylightPalette.sun,
-    onPrimary = DaylightPalette.onSun,
+    primary = DaylightPalette.coral,
+    onPrimary = Color.White,
     secondary = DaylightPalette.rose,
-    onSecondary = DaylightPalette.onRose,
+    onSecondary = Color.White,
     tertiary = DaylightPalette.jade,
     background = DaylightPalette.ground2,
     onBackground = DaylightPalette.ink,
     surface = DaylightPalette.card,
     onSurface = DaylightPalette.ink,
-    surfaceVariant = Color(0xFFE6EBF5),
+    surfaceVariant = Color(0xFFF2E9DC),
     onSurfaceVariant = DaylightPalette.muted,
     surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFF6F8FC),
+    surfaceContainerLow = Color(0xFFFAF5EE),
     surfaceContainer = DaylightPalette.card,
-    surfaceContainerHigh = Color(0xFFECEFF7),
-    surfaceContainerHighest = Color(0xFFE1E6F2),
-    outline = Color(0xFF8C95B2),
+    surfaceContainerHigh = Color(0xFFF5EDE2),
+    surfaceContainerHighest = Color(0xFFEBE0D1),
+    outline = Color(0xFF9A8E7E),
     outlineVariant = DaylightPalette.outline,
     error = DaylightPalette.coral,
 )
@@ -282,14 +307,14 @@ fun NextChapterTheme(light: Boolean = false, content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = if (light) LightColors else DarkColors, typography = AppTypography, content = content)
 }
 
-/** The night ground with slowly twinkling stars (pauses cleanly under Calm Motion or Daylight mode). */
+/** Luminous Twilight sky canvas with warm sunset-violet ambient bloom and gentle starlight. */
 @Composable
 fun StarryBackdrop(modifier: Modifier = Modifier.fillMaxSize()) {
     val isLight = Night.isLight
     val reduceMotion = com.dudlatitat.nextchapter.ui.components.LocalReduceMotion.current
     val stars = remember {
         val r = Random(13)
-        List(36) { floatArrayOf(r.nextFloat(), r.nextFloat() * 0.7f, 0.6f + r.nextFloat() * 1.2f, r.nextFloat() * 2f * PI.toFloat()) }
+        List(42) { floatArrayOf(r.nextFloat(), r.nextFloat() * 0.65f, 0.7f + r.nextFloat() * 1.3f, r.nextFloat() * 2f * PI.toFloat()) }
     }
     var t by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     androidx.compose.runtime.LaunchedEffect(isLight, reduceMotion) {
@@ -302,13 +327,45 @@ fun StarryBackdrop(modifier: Modifier = Modifier.fillMaxSize()) {
         }
     }
     val ground = Night.ground
+    val bloomRose = Night.rose
+    val bloomViolet = Night.skyEnd
+    val bloomGold = Night.skyMid
     Canvas(modifier.graphicsLayer()) {
         drawRect(ground)
         if (!isLight) {
-            stars.forEach { (x, y, size, phase) ->
+            // Subtle luminous sunset-twilight ambient aura across top corners so the whole app feels rich & colorful
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(bloomRose.copy(alpha = 0.22f), bloomViolet.copy(alpha = 0.14f), Color.Transparent),
+                    center = Offset(size.width * 0.85f, size.height * 0.04f),
+                    radius = size.width * 0.95f,
+                ),
+                radius = size.width * 0.95f,
+                center = Offset(size.width * 0.85f, size.height * 0.04f),
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(bloomGold.copy(alpha = 0.13f), Color.Transparent),
+                    center = Offset(size.width * 0.12f, size.height * 0.10f),
+                    radius = size.width * 0.75f,
+                ),
+                radius = size.width * 0.75f,
+                center = Offset(size.width * 0.12f, size.height * 0.10f),
+            )
+            stars.forEach { (x, y, sizePx, phase) ->
                 val a = if (reduceMotion) 0.55f else 0.35f + 0.45f * ((sin(t + phase) + 1f) / 2f)
-                drawCircle(Color.White.copy(alpha = a), radius = size * density, center = Offset(x * this.size.width, y * this.size.height))
+                drawCircle(Color.White.copy(alpha = a), radius = sizePx * density, center = Offset(x * this.size.width, y * this.size.height))
             }
+        } else {
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Night.skyStart.copy(alpha = 0.22f), Night.skyMid.copy(alpha = 0.12f), Color.Transparent),
+                    center = Offset(size.width * 0.85f, size.height * 0.02f),
+                    radius = size.width * 0.95f,
+                ),
+                radius = size.width * 0.95f,
+                center = Offset(size.width * 0.85f, size.height * 0.02f),
+            )
         }
     }
 }

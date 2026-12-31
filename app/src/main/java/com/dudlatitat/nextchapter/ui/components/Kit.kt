@@ -73,25 +73,79 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /*
- * Night-Sea Frost v2 Kit (DESIGN.target.md):
- * Unified 4/8px spacing, 5-step radii, 48dp touch targets, drawn chevron chrome,
- * app-level Snackbar+Undo, and Daylight/Night-Sea theme parity.
+ * Luminous Twilight & Sunlit Chengdu Design Kit:
+ * Translucent jewel glass, color-washed Bento tiles, sunset coral-to-gold gradient pill CTAs,
+ * frosted circular chrome buttons, and 48dp interactive targets.
  */
 
-/** The one card a tab leads with: 24dp corners, 20dp padding, single subtle accent wash. */
+/** The signature hero card: luminous multi-stop diagonal color wash + glowing accent hairline. */
 @Composable
-fun HeroCard(modifier: Modifier = Modifier, accent: Color = Night.sun, content: @Composable ColumnScope.() -> Unit) {
+fun HeroCard(modifier: Modifier = Modifier, accent: Color = Night.coral, content: @Composable ColumnScope.() -> Unit) {
     val shape = RoundedCornerShape(Radius.xl)
+    val wash = if (Night.isLight) {
+        Brush.linearGradient(listOf(accent.copy(alpha = 0.14f), Night.sun.copy(alpha = 0.08f), Color.White))
+    } else {
+        Brush.linearGradient(listOf(accent.copy(alpha = 0.30f), Night.sun.copy(alpha = 0.14f), Color.White.copy(alpha = 0.09f)))
+    }
     Column(
-        modifier.fillMaxWidth().frost(shape, strong = true)
-            .background(Brush.radialGradient(listOf(accent.copy(alpha = if (Night.isLight) 0.08f else 0.12f), Color.Transparent), radius = 900f))
-            .border(1.dp, accent.copy(alpha = if (Night.isLight) 0.28f else 0.18f), shape)
+        modifier.fillMaxWidth().clip(shape)
+            .background(if (Night.isLight) Color.White else Night.card.copy(alpha = 0.52f))
+            .background(wash)
+            .border(1.2.dp, accent.copy(alpha = if (Night.isLight) 0.28f else 0.44f), shape)
             .padding(Space.x),
         content = content,
     )
 }
 
-/** Rows that belong together, in one frosted card (20dp corners) with 1dp hairline dividers. */
+/** A vibrant color-washed Bento tile (for decks, Move hubs, Life metrics, Quick Launchers). */
+@Composable
+fun ColorTile(
+    color: Color,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val shape = RoundedCornerShape(Radius.lg)
+    val bg = if (Night.isLight) {
+        Brush.linearGradient(listOf(color.copy(alpha = 0.14f), color.copy(alpha = 0.05f), Color.White))
+    } else {
+        Brush.linearGradient(listOf(color.copy(alpha = 0.26f), color.copy(alpha = 0.10f), Color.White.copy(alpha = 0.07f)))
+    }
+    Column(
+        modifier
+            .clip(shape)
+            .background(if (Night.isLight) Color.White else Night.card.copy(alpha = 0.55f))
+            .background(bg)
+            .border(1.dp, color.copy(alpha = if (Night.isLight) 0.28f else 0.38f), shape)
+            .then(if (onClick != null) Modifier.pressClick(onClick = onClick) else Modifier)
+            .padding(Space.l),
+        content = content,
+    )
+}
+
+/** Multi-stop luminous gradient progress bar. */
+@Composable
+fun GradientProgressBar(
+    progress: Float,
+    modifier: Modifier = Modifier,
+    colors: List<Color> = listOf(Night.coral, Night.sun, Night.jade),
+    height: Dp = 8.dp,
+) {
+    val p = progress.coerceIn(0f, 1f)
+    Box(
+        modifier.fillMaxWidth().height(height).clip(CircleShape)
+            .background(if (Night.isLight) Night.outline.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.14f)),
+    ) {
+        if (p > 0f) {
+            Box(
+                Modifier.fillMaxWidth(p).height(height).clip(CircleShape)
+                    .background(Brush.horizontalGradient(colors)),
+            )
+        }
+    }
+}
+
+/** Rows that belong together, in one luminous glass card with subtle dividers. */
 @Composable
 fun ListGroup(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val shape = RoundedCornerShape(Radius.lg)
@@ -124,49 +178,61 @@ fun ListRow(
             }
             if (trailing != null) { Spacer(Modifier.width(Space.m)); trailing() }
         }
-        if (divider) HorizontalDivider(Modifier.padding(start = if (leading != null) 68.dp else Space.l), thickness = 1.dp, color = Night.outline.copy(alpha = 0.5f))
-    }
-}
-
-/** A round badge with one or two characters (字, 玩, 考…) in an area's pillar colour. */
-@Composable
-fun IconBadge(text: String, color: Color, size: Dp = 40.dp, filled: Boolean = false) {
-    Box(
-        Modifier.size(size).clip(CircleShape).background(if (filled) color else color.copy(alpha = if (Night.isLight) 0.14f else 0.18f)),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text, color = if (filled) (if (Night.isLight) Color.White else Night.ground2) else color,
-            fontSize = (size.value * (when (text.length) { 1 -> 0.45f; 2 -> 0.32f; else -> 0.24f })).sp,
-            style = MaterialTheme.typography.titleMedium, maxLines = 1,
+        if (divider) HorizontalDivider(
+            Modifier.padding(start = if (leading != null) 68.dp else Space.l),
+            thickness = 1.dp,
+            color = if (Night.isLight) Night.outline.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.12f),
         )
     }
 }
 
-/** Registry-backed overload so every feature uses its canonical glyph & pillar color. */
+/** A round jewel badge with one or two characters in its pillar colour. */
+@Composable
+fun IconBadge(text: String, color: Color, size: Dp = 40.dp, filled: Boolean = false) {
+    Box(
+        Modifier.size(size).clip(CircleShape)
+            .background(if (filled) color else color.copy(alpha = if (Night.isLight) 0.16f else 0.24f))
+            .border(1.dp, color.copy(alpha = if (filled) 0f else 0.42f), CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text,
+            color = if (filled) (if (Night.isLight) Color.White else Night.onSun) else color,
+            fontSize = (size.value * (when (text.length) { 1 -> 0.45f; 2 -> 0.32f; else -> 0.24f })).sp,
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = 1,
+        )
+    }
+}
+
 @Composable
 fun IconBadge(glyph: Glyph, size: Dp = 40.dp, filled: Boolean = false, colorOverride: Color? = null) =
     IconBadge(glyph.ch, colorOverride ?: glyph.color, size, filled)
 
-/** Pick one of a few, as a row of 48dp-target chips that scrolls sideways rather than wrapping. */
+/** Segmented colorful chips: selected chip lights up solid, unselected chips show tinted hint. */
 @Composable
 fun SegmentedChips(options: List<Pair<String, Color>>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
         options.forEachIndexed { i, (label, color) ->
             val on = i == selected
-            val bg by animateColorAsState(if (on) color.copy(alpha = if (Night.isLight) 0.16f else 0.24f) else Night.card.copy(alpha = 0.9f), label = "chip")
-            val fg by animateColorAsState(if (on) color else Night.muted, label = "chipText")
+            val bg by animateColorAsState(
+                if (on) color else color.copy(alpha = if (Night.isLight) 0.12f else 0.18f),
+                label = "chip",
+            )
+            val fg by animateColorAsState(
+                if (on) (if (Night.isLight) Color.White else Night.onSun) else color,
+                label = "chipText",
+            )
             Text(
                 label, style = MaterialTheme.typography.labelLarge, color = fg, maxLines = 1,
                 modifier = Modifier.heightIn(min = 44.dp).pressClick { onSelect(i) }.clip(CircleShape).background(bg)
-                    .border(1.dp, if (on) color.copy(alpha = 0.5f) else Night.outline.copy(alpha = 0.6f), CircleShape)
+                    .border(1.dp, if (on) Color.Transparent else color.copy(alpha = 0.34f), CircleShape)
                     .padding(horizontal = Space.l, vertical = Space.m),
             )
         }
     }
 }
 
-/** A number with a label under it; [big] uses the display serif. */
 @Composable
 fun StatTile(value: String, label: String, color: Color, modifier: Modifier = Modifier, big: Boolean = false) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -175,12 +241,12 @@ fun StatTile(value: String, label: String, color: Color, modifier: Modifier = Mo
     }
 }
 
-/** A compact filled action button for rows ("Go", "Study") with guaranteed 48dp interactive touch target. */
+/** A compact pill action button for rows ("Go", "Study") with 48dp touch area. */
 @Composable
 fun GoChip(text: String, color: Color, onClick: () -> Unit) {
     Box(Modifier.minimumInteractiveComponentSize(), contentAlignment = Alignment.Center) {
         Text(
-            text, style = MaterialTheme.typography.labelLarge, color = if (Night.isLight) Color.White else Night.ground2,
+            text, style = MaterialTheme.typography.labelLarge, color = if (Night.isLight) Color.White else Night.onSun,
             modifier = Modifier.heightIn(min = 44.dp).pressClick(onClick = onClick).clip(CircleShape).background(color)
                 .padding(horizontal = Space.l, vertical = Space.m),
         )
@@ -191,25 +257,19 @@ fun GoChip(text: String, color: Color, onClick: () -> Unit) {
 fun Gap(h: Dp = Space.m) = Spacer(Modifier.height(h))
 
 // ---------------------------------------------------------------------------------------------
-// Look settings: glass effects, calm motion, and theme ("dark" / "light" / "trip").
+// Look settings & AppFeedback
 // ---------------------------------------------------------------------------------------------
 
-/** On by default; Settings can turn it off for plain solid cards. */
 val LocalGlass = compositionLocalOf { true }
-
-/** Calm motion: no breathing glows, sparks, twinkling stars, or drifting lanterns. */
 val LocalReduceMotion = compositionLocalOf { false }
 
-/** The Look settings, so Settings can flip them and every screen follows at once. */
 class Look(
     val glass: MutableState<Boolean>,
     val calm: MutableState<Boolean>,
-    /** "dark" (Night-Sea default), "light" (Daylight), or "trip" (Daylight automatically during Trip Mode). */
     val theme: MutableState<String> = mutableStateOf("dark"),
 )
 val LocalLook = staticCompositionLocalOf<Look?> { null }
 
-/** App-level Snackbar controller replacing raw Toast.makeText calls and powering 4s Undo. */
 class AppFeedback(val host: SnackbarHostState, val scope: CoroutineScope) {
     fun show(message: String) {
         scope.launch {
@@ -228,61 +288,58 @@ class AppFeedback(val host: SnackbarHostState, val scope: CoroutineScope) {
 }
 val LocalFeedback = staticCompositionLocalOf<AppFeedback?> { null }
 
-/** A tiny tile of random light specks, made once and repeated: the "grain" of frosted glass. */
 private val grain: ImageBitmap by lazy {
     val n = 96
     val rnd = java.util.Random(7)
-    val px = IntArray(n * n) { if (rnd.nextFloat() < 0.5f) ((rnd.nextInt(10) + 4) shl 24) or 0xFFFFFF else 0 }
+    val px = IntArray(n * n) { if (rnd.nextFloat() < 0.5f) ((rnd.nextInt(9) + 3) shl 24) or 0xFFFFFF else 0 }
     android.graphics.Bitmap.createBitmap(px, n, n, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
 }
-private val grainBrush by lazy {
-    ShaderBrush(ImageShader(grain, TileMode.Repeated, TileMode.Repeated))
-}
+private val grainBrush by lazy { ShaderBrush(ImageShader(grain, TileMode.Repeated, TileMode.Repeated)) }
 
-/** Frosted glass for a card of this [shape]; [strong] for hero cards. Adapts cleanly in Daylight mode. */
+/** Luminous translucent glass in Twilight mode; crisp elevated white surface in Sunlit Chengdu. */
 @Composable
 fun Modifier.frost(shape: Shape, strong: Boolean = false): Modifier {
     if (Night.isLight) {
-        val fill = if (strong) Night.card else Night.cardHigh
-        return clip(shape).background(fill).border(1.dp, Night.outline, shape)
+        val fill = if (strong) Color.White else Night.card
+        return clip(shape).background(fill).border(1.dp, Night.outline.copy(alpha = 0.7f), shape)
     }
-    if (!LocalGlass.current) return clip(shape).background(if (strong) Night.cardHigh else Night.card).border(1.dp, Color.White.copy(alpha = 0.08f), shape)
-    val top = if (strong) 0.78f else 0.66f
+    if (!LocalGlass.current) return clip(shape).background(if (strong) Night.cardHigh else Night.card).border(1.dp, Color.White.copy(alpha = 0.14f), shape)
+    val topAlpha = if (strong) 0.17f else 0.12f
+    val botAlpha = if (strong) 0.10f else 0.07f
     return clip(shape)
-        .background(Brush.verticalGradient(listOf(Night.cardTop.copy(alpha = top), Night.cardBottom.copy(alpha = top - 0.12f))))
+        .background(Night.ground1.copy(alpha = if (strong) 0.55f else 0.42f))
+        .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = topAlpha), Color.White.copy(alpha = botAlpha))))
         .background(grainBrush)
-        .border(1.dp, Brush.verticalGradient(listOf(Night.ink.copy(alpha = if (strong) 0.22f else 0.16f), Night.ink.copy(alpha = 0.04f))), shape)
+        .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = if (strong) 0.28f else 0.22f), Color.White.copy(alpha = 0.07f))), shape)
         .drawWithContent {
             drawContent()
             val y = 1.dp.toPx()
             drawLine(
-                Brush.horizontalGradient(listOf(Color.Transparent, Night.ink.copy(alpha = 0.22f), Color.Transparent)),
+                Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.28f), Color.Transparent)),
                 Offset(size.width * 0.12f, y), Offset(size.width * 0.88f, y), strokeWidth = 1.dp.toPx(),
             )
         }
 }
 
 // ---------------------------------------------------------------------------------------------
-// Page anatomy: every tab page starts with TabHeader (title, Search, Settings) and StatusStrip.
+// Page anatomy: luminous TabHeader with frosted circular chrome buttons & StatusStrip
 // ---------------------------------------------------------------------------------------------
 
 class AppNav(val openSearch: () -> Unit, val openSettings: () -> Unit)
 val LocalAppNav = staticCompositionLocalOf { AppNav({}, {}) }
 
-/** One fact in a status line; tap to go where it's about. */
 class Fact(val text: String, val color: Color = Night.ink, val onClick: (() -> Unit)? = null)
 
-/** The terminal accent: one mono line of <=3 facts, each with a full 48dp touch height. */
 @Composable
 fun StatusStrip(facts: List<Fact>, modifier: Modifier = Modifier) {
     if (facts.isEmpty()) return
     Row(modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
         facts.take(3).forEachIndexed { i, f ->
-            if (i > 0) Box(Modifier.padding(horizontal = Space.m).size(4.dp).clip(CircleShape).background(Night.muted.copy(alpha = 0.6f)))
+            if (i > 0) Box(Modifier.padding(horizontal = Space.m).size(4.dp).clip(CircleShape).background(Night.ink.copy(alpha = 0.4f)))
             Box(
-                Modifier.heightIn(min = 48.dp)
+                Modifier.heightIn(min = 44.dp)
                     .then(if (f.onClick != null) Modifier.pressClick(haptic = false, onClick = f.onClick) else Modifier)
-                    .padding(vertical = Space.m),
+                    .padding(vertical = Space.s),
                 contentAlignment = Alignment.CenterStart,
             ) {
                 Text(f.text, style = MonoStyle, color = f.color, maxLines = 1)
@@ -291,65 +348,106 @@ fun StatusStrip(facts: List<Fact>, modifier: Modifier = Modifier) {
     }
 }
 
-/** A fixed-height 48dp slot so a row of chips lines up evenly. */
 @Composable
 fun ChipSlot(content: @Composable () -> Unit) = Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.Center) { content() }
 
-/** A tab page's header: <=3 controls (title + Search + Settings), then the mono status strip. */
+/** Frosted circular 44dp icon button for top headers. */
 @Composable
-fun TabHeader(title: String, zh: String, facts: List<Fact> = emptyList(), modifier: Modifier = Modifier, showSearch: Boolean = true) {
+fun HeaderCircleButton(onClick: () -> Unit, content: @Composable () -> Unit) {
+    Box(
+        Modifier.size(44.dp).clip(CircleShape)
+            .background(if (Night.isLight) Color.White.copy(alpha = 0.72f) else Color.White.copy(alpha = 0.14f))
+            .border(1.dp, if (Night.isLight) Night.outline.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.22f), CircleShape)
+            .pressClick(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { content() }
+}
+
+/** Luminous tab header with soft tinted top gradient, Fraunces title, frosted circle actions & mono status strip. */
+@Composable
+fun TabHeader(
+    title: String,
+    zh: String,
+    facts: List<Fact> = emptyList(),
+    modifier: Modifier = Modifier,
+    showSearch: Boolean = true,
+    accent: Color = Night.coral,
+) {
     val nav = LocalAppNav.current
-    Column(modifier.fillMaxWidth().padding(top = Space.s)) {
+    val shape = RoundedCornerShape(Radius.xl)
+    Column(
+        modifier.fillMaxWidth().clip(shape)
+            .background(
+                Brush.linearGradient(
+                    if (Night.isLight) listOf(accent.copy(alpha = 0.22f), Night.skyMid.copy(alpha = 0.24f), Color.White.copy(alpha = 0.65f))
+                    else listOf(accent.copy(alpha = 0.34f), Night.skyEnd.copy(alpha = 0.24f), Color.White.copy(alpha = 0.06f)),
+                ),
+            )
+            .border(1.dp, if (Night.isLight) accent.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.18f), shape)
+            .padding(horizontal = Space.x, vertical = Space.l),
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f), verticalAlignment = Alignment.Bottom) {
                 Text(title, style = MaterialTheme.typography.headlineLarge, color = Night.ink, maxLines = 1)
                 Spacer(Modifier.width(Space.m))
-                Text(zh, style = MaterialTheme.typography.titleMedium, color = Night.muted, maxLines = 1, modifier = Modifier.padding(bottom = Space.xs))
+                Text(zh, style = MaterialTheme.typography.titleMedium, color = accent, maxLines = 1, modifier = Modifier.padding(bottom = Space.xs))
             }
-            if (showSearch) IconButton(onClick = nav.openSearch) {
-                Icon(Icons.Rounded.Search, "Search", tint = Night.ink.copy(alpha = 0.85f))
+            if (showSearch) {
+                HeaderCircleButton(nav.openSearch) {
+                    Icon(Icons.Rounded.Search, "Search", tint = Night.ink)
+                }
+                Spacer(Modifier.width(Space.s))
             }
-            IconButton(onClick = nav.openSettings) {
-                Icon(Icons.Rounded.Settings, "Settings", tint = Night.ink.copy(alpha = 0.85f))
+            HeaderCircleButton(nav.openSettings) {
+                Icon(Icons.Rounded.Settings, "Settings", tint = Night.ink)
             }
         }
-        StatusStrip(facts)
+        if (facts.isNotEmpty()) {
+            Spacer(Modifier.height(Space.xs))
+            StatusStrip(facts)
+        }
     }
 }
 
 // ---------------------------------------------------------------------------------------------
-// Buttons, sticky form footer, empty states, action rows.
+// Buttons, sticky footer, empty states, action rows
 // ---------------------------------------------------------------------------------------------
 
-/** The one filled button on a screen: 52dp tall, tactile scale + haptic, max 320dp wide on Fold inner. */
+/** Signature sunset coral-to-gold gradient pill button (52dp height, full pill). */
 @Composable
 fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = Night.sun, enabled: Boolean = true) {
     val haptic = rememberHaptic()
-    Button(
-        onClick = { haptic(HapticKind.Tap); onClick() },
-        enabled = enabled,
-        modifier = modifier.fillMaxWidth().widthIn(max = 320.dp).heightIn(min = 52.dp),
-        shape = RoundedCornerShape(Radius.md),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = color,
-            contentColor = if (Night.isLight) Color.White else Night.ground2,
-        ),
-    ) { Text(text, style = MaterialTheme.typography.titleMedium, maxLines = 1) }
+    val useGradient = color == Night.sun || color == Night.coral
+    val bgBrush = if (useGradient) Night.ctaBrush else Brush.horizontalGradient(listOf(color, color.copy(alpha = 0.82f)))
+    val fg = if (Night.isLight) Color.White else Night.onSun
+    Box(
+        modifier
+            .fillMaxWidth()
+            .widthIn(max = 320.dp)
+            .heightIn(min = 52.dp)
+            .clip(CircleShape)
+            .background(if (enabled) bgBrush else Brush.horizontalGradient(listOf(Night.muted.copy(alpha = 0.3f), Night.muted.copy(alpha = 0.3f))))
+            .then(if (enabled) Modifier.pressClick { haptic(HapticKind.Tap); onClick() } else Modifier)
+            .padding(horizontal = Space.x, vertical = Space.m),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, style = MaterialTheme.typography.titleMedium, color = if (enabled) fg else Night.muted, maxLines = 1)
+    }
 }
 
-/** A quieter outlined button for the second choice (48dp min height). */
+/** Outlined secondary pill button (48dp min height). */
 @Composable
 fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = Night.ink) {
     val haptic = rememberHaptic()
     OutlinedButton(
         onClick = { haptic(HapticKind.Tap); onClick() },
         modifier = modifier.heightIn(min = 48.dp),
-        shape = RoundedCornerShape(Radius.md),
+        shape = CircleShape,
         border = BorderStroke(1.dp, color.copy(alpha = 0.45f)),
     ) { Text(text, style = MaterialTheme.typography.labelLarge, color = color, maxLines = 1) }
 }
 
-/** Sticky thumb-zone CTA bar for pushed form sub-screens (never buried behind the keyboard). */
+/** Sticky thumb-zone CTA bar for pushed form sub-screens. */
 @Composable
 fun StickyFooterCta(
     text: String,
@@ -359,13 +457,14 @@ fun StickyFooterCta(
     color: Color = Night.sun,
     secondary: (@Composable () -> Unit)? = null,
 ) {
+    HideDock()
     Surface(
         modifier = modifier.fillMaxWidth(),
         color = Night.sheet.copy(alpha = 0.96f),
         tonalElevation = 0.dp,
     ) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding()) {
-            HorizontalDivider(thickness = 1.dp, color = Night.outline.copy(alpha = 0.6f))
+            HorizontalDivider(thickness = 1.dp, color = Night.outline.copy(alpha = 0.5f))
             Column(
                 Modifier.fillMaxWidth().padding(horizontal = screenGutter(), vertical = Space.m),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -378,7 +477,6 @@ fun StickyFooterCta(
     }
 }
 
-/** Nothing here yet: a badge, one friendly line, and one button. */
 @Composable
 fun EmptyState(badge: String, color: Color, line: String, button: String? = null, onClick: () -> Unit = {}, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth().padding(vertical = Space.x, horizontal = Space.s), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -389,7 +487,6 @@ fun EmptyState(badge: String, color: Color, line: String, button: String? = null
     }
 }
 
-/** A row that does something (rather than opening a page): a labelled chip on the right. */
 @Composable
 fun ActionRow(title: String, action: String, color: Color, onAction: () -> Unit, modifier: Modifier = Modifier, subtitle: String? = null, badge: String? = null, divider: Boolean = true) {
     ListRow(
@@ -399,12 +496,22 @@ fun ActionRow(title: String, action: String, color: Color, onAction: () -> Unit,
     )
 }
 
-/** Set while a focused session (review, a practice exam) is on screen: the tab bar steps aside. */
 val LocalFocusMode = staticCompositionLocalOf<MutableState<Boolean>> { mutableStateOf(false) }
 
-/** Call at the top of a focused session: hides the tab bar while it's shown. */
 @Composable
 fun FocusMode() {
     val f = LocalFocusMode.current
     DisposableEffect(Unit) { f.value = true; onDispose { f.value = false } }
+}
+
+val LocalHideDock = staticCompositionLocalOf<MutableState<Int>> { mutableStateOf(0) }
+
+/** Temporarily hides the floating bottom capsule dock on phone while a pushed sub-screen or sticky footer is visible. */
+@Composable
+fun HideDock() {
+    val depth = LocalHideDock.current
+    DisposableEffect(Unit) {
+        depth.value += 1
+        onDispose { depth.value = (depth.value - 1).coerceAtLeast(0) }
+    }
 }

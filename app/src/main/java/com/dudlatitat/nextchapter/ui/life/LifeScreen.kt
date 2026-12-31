@@ -49,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -71,11 +72,13 @@ import com.dudlatitat.nextchapter.data.friendlySpan
 import com.dudlatitat.nextchapter.data.today
 import com.dudlatitat.nextchapter.drive.DriveService
 import com.dudlatitat.nextchapter.ui.components.Bar
+import com.dudlatitat.nextchapter.ui.components.ColorTile
 import com.dudlatitat.nextchapter.ui.components.Fact
 import com.dudlatitat.nextchapter.ui.components.FocusMode
 import com.dudlatitat.nextchapter.ui.components.GlassCard
 import com.dudlatitat.nextchapter.ui.components.Glyph
 import com.dudlatitat.nextchapter.ui.components.GoChip
+import com.dudlatitat.nextchapter.ui.components.GradientProgressBar
 import com.dudlatitat.nextchapter.ui.components.HapticKind
 import com.dudlatitat.nextchapter.ui.components.HeroCard
 import com.dudlatitat.nextchapter.ui.components.IconBadge
@@ -103,7 +106,6 @@ import com.dudlatitat.nextchapter.ui.theme.Space
 import com.dudlatitat.nextchapter.ui.today.BodySheet
 import com.dudlatitat.nextchapter.ui.today.TonightJob
 
-/** The Life tab: your week, A+ study, body, and career path. Sub-pages slide in and out. */
 @Composable
 fun LifeScreen(
     state: AppState,
@@ -159,24 +161,90 @@ private fun LifeHome(state: AppState, vm: MainViewModel, pageState: MutableState
 
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = screenGutter(), vertical = Space.m),
+        contentPadding = PaddingValues(
+            start = screenGutter(),
+            end = screenGutter(),
+            top = Space.m,
+            bottom = if (wide) Space.xl else Space.dockClear,
+        ),
         verticalArrangement = Arrangement.spacedBy(Space.card),
     ) {
         item {
             val facts = remember(state) { Status.life(state) }
-            TabHeader("Life", "生活", facts.map { f -> Fact(f, onClick = if (f.startsWith("🌙")) ({ page = "routine" }) else null) })
+            TabHeader(
+                "Life", "生活",
+                facts.map { f -> Fact(f, onClick = if (f.startsWith("🌙")) ({ page = "routine" }) else null) },
+                accent = Night.violet,
+            )
         }
+
+        // Color-Washed Top Bento: A+ Readiness Ring + Body Glance side-by-side
+        val topBento: @Composable () -> Unit = {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                val readyPct = APlus.readyPct(state)
+                val examDays = daysUntil(APlus.examDate(state))
+                val queueSize = APlus.queue(state).size
+                ColorTile(Night.violet, Modifier.weight(1f), onClick = { page = "aplus" }) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        ProgressRing(readyPct / 100f, 44.dp, Night.violet, stroke = 4.dp) {
+                            Text("$readyPct%", style = MonoStyle.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold), color = Night.ink)
+                        }
+                        Spacer(Modifier.width(Space.s))
+                        Column(Modifier.weight(1f)) {
+                            Text("A+ READY", style = MonoStyle.copy(fontSize = 10.sp, letterSpacing = 1.sp), color = Night.violet)
+                            Text(
+                                if (queueSize == 0) "Done ✓" else "$queueSize cards",
+                                style = MaterialTheme.typography.titleSmall, color = Night.ink, maxLines = 1,
+                            )
+                            Text(
+                                examDays?.takeIf { it >= 0 }?.let { "Exam in ${it}d" } ?: APlus.examName(state),
+                                style = MaterialTheme.typography.bodySmall, color = Night.muted, maxLines = 1,
+                            )
+                        }
+                    }
+                }
+
+                val day = today()
+                val w = Body.latest(state.weights)
+                val eaten = Body.caloriesOn(state.calorieAdds, day)
+                val calTarget = state.calorieTarget
+                ColorTile(Night.mint, Modifier.weight(1f), onClick = { bodyOpen = true }) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (calTarget > 0) {
+                            ProgressRing((eaten / calTarget.toFloat()).coerceIn(0f, 1f), 44.dp, if (eaten > calTarget) Night.sun else Night.mint, stroke = 4.dp) {
+                                Text(Body.cal(eaten), style = MonoStyle.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold), color = Night.ink, maxLines = 1)
+                            }
+                        } else {
+                            IconBadge(Glyph.HEALTH, 44.dp)
+                        }
+                        Spacer(Modifier.width(Space.s))
+                        Column(Modifier.weight(1f)) {
+                            Text("BODY", style = MonoStyle.copy(fontSize = 10.sp, letterSpacing = 1.sp), color = Night.mint)
+                            Text(
+                                w?.let { "${Body.lbs(it.lb)} lb" } ?: "Log weight",
+                                style = MaterialTheme.typography.titleSmall, color = Night.ink, maxLines = 1,
+                            )
+                            Text(
+                                if (calTarget > 0) "of ${Body.cal(calTarget)} cal" else "Tap to track",
+                                style = MaterialTheme.typography.bodySmall, color = Night.muted, maxLines = 1,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         val left: @Composable () -> Unit = {
             HeroCard(accent = Night.violet) {
                 TonightJob(state, vm, startJob, bare = true, showRun = false)
             }
             RoutineSummary(state, onOpen = { page = "routine" })
-        }
-        val right: @Composable () -> Unit = {
-            SectionLabel("A+ exam")
-            APlusCard(state, vm, onStart = { page = "aplus" }, onPickExam = { pickingExam = true }, onTest = { page = "test" }, onPassed = { passingExam = true })
             StudyTimer(state, vm)
-            BodyGlance(state) { bodyOpen = true }
+        }
+
+        val right: @Composable () -> Unit = {
+            SectionLabel("A+ command center")
+            APlusCard(state, vm, onStart = { page = "aplus" }, onPickExam = { pickingExam = true }, onTest = { page = "test" }, onPassed = { passingExam = true })
             SectionLabel("Your path")
             ListGroup {
                 val next = Career.next(state)?.let { it.copy(status = Career.effective(state, it)) }
@@ -205,13 +273,14 @@ private fun LifeHome(state: AppState, vm: MainViewModel, pageState: MutableState
                 )
             }
         }
+
+        item { topBento() }
         if (wide) item {
             TwoPanes(left, right)
         } else {
             item { Column(verticalArrangement = Arrangement.spacedBy(Space.card)) { left() } }
             item { Column(verticalArrangement = Arrangement.spacedBy(Space.card)) { right() } }
         }
-        item { Spacer(Modifier.height(Space.s)) }
     }
 
     if (pickingExam) PickDate(APlus.examDate(state), onDismiss = { pickingExam = false }) { vm.setAPlusExam(it); pickingExam = false }
@@ -219,12 +288,12 @@ private fun LifeHome(state: AppState, vm: MainViewModel, pageState: MutableState
     if (bodyOpen) ModalBottomSheet(
         onDismissRequest = { bodyOpen = false },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = Night.ground1,
+        containerColor = Night.sheet,
     ) { BodySheet(state, vm) }
     if (winsOpen) ModalBottomSheet(
         onDismissRequest = { winsOpen = false },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = Night.ground1,
+        containerColor = Night.sheet,
     ) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = Space.x).padding(bottom = Space.xxl)) {
             Text("Wins · 成就", style = MaterialTheme.typography.titleLarge, color = Night.ink)
@@ -233,8 +302,6 @@ private fun LifeHome(state: AppState, vm: MainViewModel, pageState: MutableState
         }
     }
 }
-
-// ---- A+ ----
 
 @Composable
 private fun APlusCard(state: AppState, vm: MainViewModel, onStart: () -> Unit, onPickExam: () -> Unit, onTest: () -> Unit, onPassed: () -> Unit) {
@@ -307,11 +374,11 @@ private fun APlusCard(state: AppState, vm: MainViewModel, onStart: () -> Unit, o
                 Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
                     APlus.domains(state).forEach { (d, _) ->
                         val s0 = strength[d] ?: 0f
-                        val c = if (d == weakest) Night.sun else Night.jade
+                        val c = if (d == weakest) Night.coral else Night.jade
                         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(short.getValue(d), fontSize = 11.sp, color = if (d == weakest) Night.sun else Night.muted, maxLines = 1, softWrap = false)
+                            Text(short.getValue(d), fontSize = 11.sp, color = if (d == weakest) Night.coral else Night.muted, maxLines = 1, softWrap = false)
                             Bar(s0, c, Modifier.padding(vertical = 3.dp))
-                            Text("${(s0 * 100).toInt()}%", style = MaterialTheme.typography.labelSmall, color = Night.muted, maxLines = 1)
+                            Text("${(s0 * 100).toInt()}%", style = MonoStyle.copy(fontSize = 11.sp), color = Night.muted, maxLines = 1)
                         }
                     }
                 }
@@ -325,7 +392,6 @@ private fun APlusCard(state: AppState, vm: MainViewModel, onStart: () -> Unit, o
     }
 }
 
-/** Focused A+ card session: dynamically titled Core 1 / Core 2, FocusMode, tactile grading. */
 @Composable
 private fun APlusReview(state: AppState, vm: MainViewModel, onBack: () -> Unit) {
     FocusMode()
@@ -340,7 +406,11 @@ private fun APlusReview(state: AppState, vm: MainViewModel, onBack: () -> Unit) 
 
     Column(Modifier.fillMaxSize().readable().verticalScroll(rememberScrollState()).padding(horizontal = screenGutter(), vertical = Space.m)) {
         SubHeader(APlus.examName(state), onBack = onBack, zh = "$done of $total", handleBack = false)
-        Bar(if (total == 0) 1f else done / total.toFloat(), Night.jade, Modifier.padding(vertical = Space.s))
+        GradientProgressBar(
+            progress = if (total == 0) 1f else done / total.toFloat(),
+            colors = listOf(Night.violet, Night.rose, Night.jade),
+            modifier = Modifier.padding(vertical = Space.s),
+        )
         if (card == null) {
             Spacer(Modifier.height(Space.xxl))
             Text("Done for today", style = MaterialTheme.typography.headlineMedium, color = Night.jade, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
@@ -352,8 +422,8 @@ private fun APlusReview(state: AppState, vm: MainViewModel, onBack: () -> Unit) 
             return@Column
         }
         Spacer(Modifier.height(Space.m))
-        GlassCard(highlight = true, onClick = { shown = true }, modifier = Modifier.animateContentSize()) {
-            Text(APlus.domainName(card), style = MaterialTheme.typography.labelMedium, color = Night.violet)
+        HeroCard(accent = Night.violet, modifier = Modifier.animateContentSize().clickable { shown = true }) {
+            Text(APlus.domainName(card), style = MonoStyle, color = Night.violet)
             Spacer(Modifier.height(Space.m))
             Text(card.q, style = MaterialTheme.typography.headlineSmall, color = Night.ink)
             Spacer(Modifier.height(Space.l))
@@ -376,11 +446,11 @@ private fun APlusReview(state: AppState, vm: MainViewModel, onBack: () -> Unit) 
                         },
                         modifier = Modifier.weight(1f).height(64.dp),
                         contentPadding = PaddingValues(Space.xs),
-                        colors = ButtonDefaults.buttonColors(containerColor = color.copy(alpha = 0.2f), contentColor = color),
+                        colors = ButtonDefaults.buttonColors(containerColor = color.copy(alpha = 0.24f), contentColor = color),
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(g.label, style = MaterialTheme.typography.labelLarge)
-                            Text(if (next.due <= today()) "now" else "${next.interval}d", style = MaterialTheme.typography.labelSmall, color = color.copy(alpha = 0.75f))
+                            Text(if (next.due <= today()) "now" else "${next.interval}d", style = MonoStyle.copy(fontSize = 11.sp), color = color.copy(alpha = 0.8f))
                         }
                     }
                 }
@@ -389,47 +459,6 @@ private fun APlusReview(state: AppState, vm: MainViewModel, onBack: () -> Unit) 
     }
 }
 
-// ---- Body ----
-
-@Composable
-private fun BodyGlance(state: AppState, onOpen: () -> Unit) {
-    val day = today()
-    val w = Body.latest(state.weights)
-    val eaten = Body.caloriesOn(state.calorieAdds, day)
-    val target = state.calorieTarget
-    GlassCard(onClick = onOpen) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconBadge(Glyph.HEALTH, 44.dp)
-            Spacer(Modifier.width(Space.m))
-            Column(Modifier.weight(1f)) {
-                if (w == null) {
-                    Text("Body", style = MaterialTheme.typography.titleMedium, color = Night.ink)
-                    Text("Weight and meals, a tap or two a day", style = MaterialTheme.typography.bodySmall, color = Night.muted)
-                } else {
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        Text("${Body.lbs(w.lb)} lb", style = MonoStyle.copy(fontSize = 20.sp), color = Night.ink)
-                        state.goalWeight?.let { Text("  → ${Body.lbs(it)}", style = MonoStyle, color = Night.mint, modifier = Modifier.padding(bottom = 2.dp)) }
-                    }
-                    val wk = Body.weekChange(state.weights)
-                    val trend = wk?.let { " · " + (if (it <= 0) "−" else "+") + Body.lbs(kotlin.math.abs(it)) + "/wk" } ?: ""
-                    Text(
-                        (if (w.day == day) "Today ✓" else "Tap to log today") + trend,
-                        style = MaterialTheme.typography.bodySmall, color = if (w.day == day) Night.mint else Night.muted, maxLines = 1,
-                    )
-                }
-            }
-            Spacer(Modifier.width(Space.s))
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                if (target > 0) ProgressRing((eaten / target.toFloat()).coerceIn(0f, 1f), 52.dp, if (eaten > target) Night.sun else Night.mint, stroke = 4.dp) {
-                    Text(Body.cal(eaten), style = MonoStyle.copy(fontSize = 11.sp), color = Night.ink, maxLines = 1)
-                } else Text(Body.cal(eaten), style = MonoStyle, color = Night.ink)
-                Text(if (target > 0) "of ${Body.cal(target)}" else "cal today", style = MaterialTheme.typography.labelSmall, color = Night.muted, maxLines = 1)
-            }
-        }
-    }
-}
-
-/** On the morning card: one A+ question to wake the brain up. */
 @Composable
 fun MorningAPlus(state: AppState, vm: MainViewModel, onMore: () -> Unit) {
     if (state.aplus.any { it.last == today() }) {
@@ -457,8 +486,6 @@ fun MorningAPlus(state: AppState, vm: MainViewModel, onMore: () -> Unit) {
     }
 }
 
-// ---- Study timer ----
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StudyTimer(state: AppState, vm: MainViewModel) {
@@ -483,7 +510,7 @@ private fun StudyTimer(state: AppState, vm: MainViewModel) {
         }
         return
     }
-    GlassCard {
+    ColorTile(if (running) Night.coral else Night.sun, Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Study timer", style = MaterialTheme.typography.titleMedium, color = Night.ink)
@@ -491,7 +518,7 @@ private fun StudyTimer(state: AppState, vm: MainViewModel) {
             }
             if (running) {
                 val secs = ((now - state.timerStart!!) / 1000).coerceAtLeast(0)
-                Text("%d:%02d".format(secs / 60, secs % 60), style = MaterialTheme.typography.headlineSmall, color = Night.sun)
+                Text("%d:%02d".format(secs / 60, secs % 60), style = MaterialTheme.typography.headlineSmall.merge(MonoStyle), color = Night.sun)
             }
         }
         Spacer(Modifier.height(Space.s))

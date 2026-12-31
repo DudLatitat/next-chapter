@@ -88,6 +88,7 @@ object Motion {
 fun <T> SubNav(target: T, isRoot: (T) -> Boolean, label: String, content: @Composable (T) -> Unit) {
     val holder = rememberSaveableStateHolder()
     val calm = LocalReduceMotion.current
+    if (!isRoot(target)) HideDock()
     AnimatedContent(
         target,
         transitionSpec = { if (isRoot(targetState)) Motion.pop(calm) else Motion.push(calm) },
